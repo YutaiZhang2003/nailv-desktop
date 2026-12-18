@@ -1,0 +1,21 @@
+# Build products and editor metadata
+/build/
+.DS_Store
+._*
+*.xcuserstate
+xcuserdata/
+node_modules/
+*.log
+*.dSYM/
+*.bgra
+*.zip
+.env
+.env.*
+*.mobileprovision
+*.p12
+*.key
+*.pem
+*.sqlite*
+*.db
+*.jsonl
+**/cache/

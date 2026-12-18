@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.icns binary
+*.moc3 binary
+# Never transform a signed resource on checkout.
+/Mac/*.app/** binary -text !eol

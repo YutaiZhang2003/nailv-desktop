@@ -1,0 +1,142 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Nailv.moc3",
+    "Textures": [
+      "textures/texture_00.png"
+    ],
+    "Physics": "Nailv.physics3.json",
+    "DisplayInfo": "Nailv.cdi3.json",
+    "Expressions": [
+      {
+        "Name": "Joy",
+        "File": "expressions/Joy.exp3.json"
+      },
+      {
+        "Name": "Wink",
+        "File": "expressions/Wink.exp3.json"
+      },
+      {
+        "Name": "Blush",
+        "File": "expressions/Blush.exp3.json"
+      },
+      {
+        "Name": "Reset",
+        "File": "expressions/Reset.exp3.json"
+      }
+    ],
+    "Motions": {
+      "Idle": [
+        {
+          "File": "motions/Breathe.motion3.json",
+          "FadeInTime": 0.33,
+          "FadeOutTime": 0.39
+        }
+      ],
+      "Working": [
+        {
+          "File": "motions/Sway.motion3.json",
+          "FadeInTime": 0.33,
+          "FadeOutTime": 0.39
+        }
+      ],
+      "TapBody": [
+        {
+          "File": "motions/Happy.motion3.json",
+          "FadeInTime": 0.33,
+          "FadeOutTime": 0.39
+        }
+      ],
+      "TapHead": [
+        {
+          "File": "motions/Wink.motion3.json",
+          "FadeInTime": 0.33,
+          "FadeOutTime": 0.39
+        }
+      ],
+      "Jump": [
+        {
+          "File": "motions/Jump.motion3.json",
+          "FadeInTime": 0.12,
+          "FadeOutTime": 0.16
+        }
+      ],
+      "AdjustGlasses": [
+        {
+          "File": "motions/AdjustGlasses.motion3.json",
+          "FadeInTime": 0.16,
+          "FadeOutTime": 0.2
+        }
+      ],
+      "Doze": [
+        {
+          "File": "motions/Doze.motion3.json",
+          "FadeInTime": 0.16,
+          "FadeOutTime": 0.2
+        }
+      ],
+      "MilkTea": [
+        {
+          "File": "motions/MilkTea.motion3.json",
+          "FadeInTime": 0.16,
+          "FadeOutTime": 0.2
+        }
+      ],
+      "CandyFlower": [
+        {
+          "File": "motions/CandyFlower.motion3.json",
+          "FadeInTime": 0.16,
+          "FadeOutTime": 0.2
+        }
+      ],
+      "Ponder": [
+        {
+          "File": "motions/Ponder.motion3.json",
+          "FadeInTime": 0.16,
+          "FadeOutTime": 0.2
+        }
+      ],
+      "Pout": [
+        {
+          "File": "motions/Pout.motion3.json",
+          "FadeInTime": 0.16,
+          "FadeOutTime": 0.2
+        }
+      ],
+      "Wave": [
+        {
+          "File": "motions/Wave.motion3.json",
+          "FadeInTime": 0.16,
+          "FadeOutTime": 0.2
+        }
+      ]
+    }
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": [
+        "ParamEyeLOpen",
+        "ParamEyeROpen"
+      ]
+    },
+    {
+      "Target": "Parameter",
+      "Name": "LipSync",
+      "Ids": [
+        "ParamMouthOpenY"
+      ]
+    }
+  ],
+  "HitAreas": [
+    {
+      "Id": "ArtMeshFaceAndBeret",
+      "Name": "Head"
+    },
+    {
+      "Id": "ArtMeshKnitAndCape",
+      "Name": "Body"
+    }
+  ]
+}

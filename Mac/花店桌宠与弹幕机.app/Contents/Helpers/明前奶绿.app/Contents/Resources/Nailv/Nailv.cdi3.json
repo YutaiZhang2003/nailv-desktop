@@ -1,0 +1,242 @@
+{
+  "Version": 3,
+  "Parameters": [
+    {
+      "Id": "ParamAngleX",
+      "GroupId": "",
+      "Name": "左右转头"
+    },
+    {
+      "Id": "ParamAngleY",
+      "GroupId": "",
+      "Name": "抬头低头"
+    },
+    {
+      "Id": "ParamAngleZ",
+      "GroupId": "",
+      "Name": "歪头"
+    },
+    {
+      "Id": "ParamBreath",
+      "GroupId": "",
+      "Name": "呼吸"
+    },
+    {
+      "Id": "ParamBodyAngleX",
+      "GroupId": "",
+      "Name": "身体侧移"
+    },
+    {
+      "Id": "ParamEyeBallX",
+      "GroupId": "",
+      "Name": "视线左右"
+    },
+    {
+      "Id": "ParamEyeBallY",
+      "GroupId": "",
+      "Name": "视线上下"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "GroupId": "",
+      "Name": "右眼开合"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "GroupId": "",
+      "Name": "左眼开合"
+    },
+    {
+      "Id": "ParamMouthOpenY",
+      "GroupId": "",
+      "Name": "笑口开合"
+    },
+    {
+      "Id": "ParamCheek",
+      "GroupId": "",
+      "Name": "脸颊"
+    },
+    {
+      "Id": "ParamHairFront",
+      "GroupId": "",
+      "Name": "发梢"
+    },
+    {
+      "Id": "ParamHairSide",
+      "GroupId": "",
+      "Name": "缎带"
+    },
+    {
+      "Id": "ParamPendant",
+      "GroupId": "",
+      "Name": "耳坠"
+    },
+    {
+      "Id": "ParamScarf",
+      "GroupId": "",
+      "Name": "披肩"
+    },
+    {
+      "Id": "ParamLift",
+      "GroupId": "",
+      "Name": "腾空"
+    },
+    {
+      "Id": "ParamFootSpread",
+      "GroupId": "",
+      "Name": "双脚张开"
+    },
+    {
+      "Id": "ParamKneeR",
+      "GroupId": "",
+      "Name": "右膝"
+    },
+    {
+      "Id": "ParamKneeL",
+      "GroupId": "",
+      "Name": "左膝"
+    },
+    {
+      "Id": "ParamSleeveR",
+      "GroupId": "",
+      "Name": "右袖"
+    },
+    {
+      "Id": "ParamSleeveL",
+      "GroupId": "",
+      "Name": "左袖"
+    },
+    {
+      "Id": "ParamFoldR",
+      "GroupId": "",
+      "Name": "右臂收起"
+    },
+    {
+      "Id": "ParamFoldL",
+      "GroupId": "",
+      "Name": "左臂收起"
+    },
+    {
+      "Id": "ParamAdjust",
+      "GroupId": "",
+      "Name": "抬手扶镜"
+    },
+    {
+      "Id": "ParamFrameRise",
+      "GroupId": "",
+      "Name": "上推镜框"
+    },
+    {
+      "Id": "ParamGleam",
+      "GroupId": "",
+      "Name": "镜片闪光"
+    },
+    {
+      "Id": "ParamThink",
+      "GroupId": "",
+      "Name": "托腮"
+    },
+    {
+      "Id": "ParamQuestion",
+      "GroupId": "",
+      "Name": "思绪"
+    },
+    {
+      "Id": "ParamTea",
+      "GroupId": "",
+      "Name": "双手捧杯"
+    },
+    {
+      "Id": "ParamSip",
+      "GroupId": "",
+      "Name": "嘬吸管"
+    },
+    {
+      "Id": "ParamFlower",
+      "GroupId": "",
+      "Name": "捧奶糖花"
+    },
+    {
+      "Id": "ParamStemTilt",
+      "GroupId": "",
+      "Name": "花茎回弹"
+    },
+    {
+      "Id": "ParamWave",
+      "GroupId": "",
+      "Name": "举手"
+    },
+    {
+      "Id": "ParamWaveArc",
+      "GroupId": "",
+      "Name": "摆手"
+    },
+    {
+      "Id": "ParamPuff",
+      "GroupId": "",
+      "Name": "鼓脸"
+    },
+    {
+      "Id": "ParamFume",
+      "GroupId": "",
+      "Name": "气鼓鼓"
+    },
+    {
+      "Id": "ParamDoze",
+      "GroupId": "",
+      "Name": "睡意"
+    },
+    {
+      "Id": "ParamStartle",
+      "GroupId": "",
+      "Name": "惊醒"
+    },
+    {
+      "Id": "ParamFingerFollow",
+      "GroupId": "",
+      "Name": "挥手指尖跟随"
+    },
+    {
+      "Id": "ParamArmPathR",
+      "GroupId": "",
+      "Name": "右臂轨迹"
+    },
+    {
+      "Id": "ParamArmPathL",
+      "GroupId": "",
+      "Name": "左臂轨迹"
+    },
+    {
+      "Id": "ParamHeadDrop",
+      "GroupId": "",
+      "Name": "头部起伏"
+    }
+  ],
+  "ParameterGroups": [],
+  "Parts": [
+    {
+      "Id": "PartHead",
+      "Name": "头部"
+    },
+    {
+      "Id": "PartEyes",
+      "Name": "眼睛"
+    },
+    {
+      "Id": "PartHair",
+      "Name": "发梢"
+    },
+    {
+      "Id": "PartBody",
+      "Name": "身体"
+    },
+    {
+      "Id": "PartFace",
+      "Name": "表情"
+    },
+    {
+      "Id": "PartAcc",
+      "Name": "配饰"
+    }
+  ]
+}

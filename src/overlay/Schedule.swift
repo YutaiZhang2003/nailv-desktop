@@ -1,0 +1,236 @@
+import Foundation
+
+enum Activity: String, CaseIterable {
+    case wake, startWork, finish, care, sleep
+
+    // Keep the full activity names in the schedule and in WeChat. The card has
+    // a shorter heading and a full sentence so it fits the small desktop panel.
+    var spec: (hour:Int, minute:Int, weekdaysOnly:Bool, title:String, heading:String, message:String, reply:String) {
+        switch self {
+        case .wake:
+            return (7,30,false,"起床","起床","早安，该起床啦！","早安，祝你今天顺顺利利！")
+        case .startWork:
+            return (8,30,true,"开工","开工","新的一天，从一件小事开始吧！","开工顺利！")
+        case .finish:
+            return (18,0,true,"收工","收工","辛苦啦，保存好进度就收工吧！","好，今天收工啦。辛苦了！")
+        case .care:
+            return (22,0,false,"放松","放松","早点放下屏幕，休息一下吧！","给自己留一点空闲吧！")
+        case .sleep:
+            return (23,0,false,"睡觉","睡觉","该睡觉啦，晚安，做个好梦！","晚安，明天见！")
+        }
+    }
+    var frequency: String { spec.weekdaysOnly ? "周一至周五" : "每天" }
+    var weekdays: [Int] { spec.weekdaysOnly ? [2,3,4,5,6] : [1,2,3,4,5,6,7] }
+}
+
+struct ReminderNotice: Equatable {
+    let activity: Activity
+    let scheduled: Date
+    let fire: Date
+    var preview = false
+    var clock: String { ReminderSchedule.clock(fire) }
+    var message: String {
+        fire == scheduled ? activity.spec.message : "再提醒一下，该" + activity.spec.title + "啦！"
+    }
+}
+
+struct ReminderRule {
+    let activity: Activity
+    fileprivate(set) var enabled: Bool
+    fileprivate(set) var hour: Int
+    fileprivate(set) var minute: Int
+    fileprivate var acknowledged: Date?
+    fileprivate var delayedFrom: Date?
+    fileprivate var delayedUntil: Date?
+    fileprivate var wavedFor: Date?
+
+    fileprivate init(_ activity:Activity, saved:[String:Any], now:Date) {
+        self.activity = activity
+        enabled = saved["enabled"] as? Bool ?? false
+        hour = min(23,max(0,saved["hour"] as? Int ?? activity.spec.hour))
+        minute = min(59,max(0,saved["minute"] as? Int ?? activity.spec.minute))
+        acknowledged = saved["acknowledged"] as? Date
+        delayedFrom = saved["delayedFrom"] as? Date
+        delayedUntil = saved["delayedUntil"] as? Date
+        wavedFor = saved["wavedFor"] as? Date
+        // Installing during the day must not send earlier, newly added reminders.
+        if saved.isEmpty && scheduled(on:now).addingTimeInterval(60) <= now {
+            acknowledged = scheduled(on:now)
+        }
+    }
+    fileprivate var record: [String:Any] {
+        var d: [String:Any] = ["id":activity.rawValue,"title":activity.spec.title,
+            "enabled":enabled,"hour":hour,"minute":minute,"weekdays":activity.weekdays]
+        d["acknowledged"] = acknowledged
+        d["delayedFrom"] = delayedFrom
+        d["delayedUntil"] = delayedUntil
+        d["wavedFor"] = wavedFor
+        return d
+    }
+    var timeLabel: String { String(format:"%02d:%02d",hour,minute) }
+    var label: String { timeLabel+"　"+activity.spec.title+" · "+activity.frequency }
+    func runs(on day:Date) -> Bool {
+        enabled && activity.weekdays.contains(ReminderSchedule.calendar.component(.weekday,from:day))
+    }
+    func scheduled(on day:Date) -> Date {
+        ReminderSchedule.calendar.date(bySettingHour:hour,minute:minute,second:0,of:day)!
+    }
+    fileprivate func occurrence(on day:Date) -> ReminderNotice {
+        let start = scheduled(on:day)
+        let fire = delayedFrom == start ? (delayedUntil ?? start) : start
+        return ReminderNotice(activity:activity,scheduled:start,fire:fire)
+    }
+    fileprivate mutating func reset(now:Date) {
+        delayedFrom = nil
+        delayedUntil = nil
+        wavedFor = nil
+        let today = scheduled(on:now)
+        acknowledged = today < now ? today : nil
+    }
+}
+
+final class ReminderSchedule {
+    static let key = "dailySchedule"
+    static var calendar: Calendar {
+        var cal = Calendar(identifier:.gregorian)
+        cal.timeZone = .autoupdatingCurrent
+        return cal
+    }
+    private var timeZoneID = TimeZone.autoupdatingCurrent.identifier
+    private let prefs: UserDefaults
+    private(set) var wave: Bool
+    private(set) var rules: [ReminderRule]
+
+    init(prefs:UserDefaults, now:Date = Date()) {
+        self.prefs = prefs
+        let saved = prefs.dictionary(forKey:Self.key) ?? [:]
+        let rows = saved["entries"] as? [[String:Any]] ?? []
+        wave = saved["wave"] as? Bool ?? true
+        rules = Activity.allCases.map { kind in
+            let values = rows.first { ($0["id"] as? String) == kind.rawValue }
+            return ReminderRule(kind,saved:values ?? [:],now:now)
+        }.sorted { ($0.hour,$0.minute) < ($1.hour,$1.minute) }
+        if let previous = saved["timeZone"] as? String { timeZoneID = previous }
+        refreshTimeZone(now:now)
+        if rows.count != rules.count { save() }
+    }
+    // Keep local wall-clock choices when travelling, and discard a stale snooze.
+    func refreshTimeZone(now:Date) {
+        let updated = Self.calendar.timeZone.identifier
+        guard updated != timeZoneID else { return }
+        timeZoneID = updated
+        for i in rules.indices {
+            rules[i].reset(now:now)
+            rules[i].wavedFor = nil
+        }
+        save()
+    }
+    private func save() {
+        rules.sort { ($0.hour,$0.minute) < ($1.hour,$1.minute) }
+        prefs.set(["wave":wave,"timeZone":timeZoneID,
+                   "entries":rules.map(\.record)] as [String:Any], forKey:Self.key)
+    }
+    private func index(_ kind:Activity) -> Int { rules.firstIndex { $0.activity == kind }! }
+    subscript(kind:Activity) -> ReminderRule { rules[index(kind)] }
+    var enabled: Bool { rules.contains { $0.enabled } }
+    static func clock(_ date:Date) -> String {
+        let c = calendar.dateComponents([.hour,.minute],from:date)
+        return String(format:"%02d:%02d",c.hour!,c.minute!)
+    }
+    @discardableResult
+    func changeTime(_ kind:Activity, hour:Int, minute:Int, now:Date) -> Bool {
+        guard (0...23).contains(hour), (0...59).contains(minute),
+              !rules.contains(where:{ $0.activity != kind && $0.hour == hour && $0.minute == minute }) else { return false }
+        let i = index(kind)
+        if hour == rules[i].hour && minute == rules[i].minute { return true }
+        rules[i].hour = hour
+        rules[i].minute = minute
+        rules[i].reset(now:now)
+        save()
+        return true
+    }
+    func setEnabled(_ kind:Activity, _ on:Bool, now:Date) {
+        let i = index(kind)
+        guard rules[i].enabled != on else { return }
+        rules[i].enabled = on
+        rules[i].reset(now:now)
+        save()
+    }
+    func toggleWave() { wave.toggle(); save() }
+
+    // Select the current time slot BEFORE checking acknowledgement or snooze.
+    // Finishing a later item cannot uncover an earlier missed one on wake.
+    func due(at now:Date) -> ReminderNotice? {
+        for rule in rules.reversed() where rule.runs(on:now) {
+            let item = rule.occurrence(on:now)
+            if item.scheduled > now { continue }
+            let lifetime:TimeInterval = rule.activity == .finish ? 7200 : 3600
+            guard item.scheduled != rule.acknowledged, item.fire <= now,
+                  now.timeIntervalSince(item.fire) < lifetime else { return nil }
+            return item
+        }
+        // Only an explicit snooze may carry over past midnight.
+        for rule in rules where rule.enabled {
+            if let item = overnight(rule,now:now), item.fire <= now { return item }
+        }
+        return nil
+    }
+    private func overnight(_ rule:ReminderRule, now:Date) -> ReminderNotice? {
+        guard let start = rule.delayedFrom, let fire = rule.delayedUntil,
+              start != rule.acknowledged, !Self.calendar.isDate(start,inSameDayAs:now),
+              Self.calendar.isDate(fire,inSameDayAs:now), now.timeIntervalSince(fire) < 3600 else { return nil }
+        return ReminderNotice(activity:rule.activity,scheduled:start,fire:fire)
+    }
+    func next(after now:Date, only kind:Activity? = nil) -> ReminderNotice? {
+        let active = rules.filter { $0.enabled && (kind == nil || $0.activity == kind) }
+        guard !active.isEmpty else { return nil }
+        var soonest = active.compactMap { overnight($0,now:now) }
+            .filter { $0.fire > now }.min { $0.fire < $1.fire }
+        for offset in 0...7 {
+            let day = Self.calendar.date(byAdding:.day,value:offset,to:now)!
+            for rule in active where rule.runs(on:day) {
+                let item = rule.occurrence(on:day)
+                if item.scheduled != rule.acknowledged, item.fire > now,
+                   soonest == nil || item.fire < soonest!.fire { soonest = item }
+            }
+            if let soonest, Self.calendar.isDate(soonest.fire,inSameDayAs:day) { return soonest }
+        }
+        return soonest
+    }
+    func nextLabel(at now:Date, only kind:Activity? = nil) -> String {
+        guard let item = next(after:now,only:kind) else { return "提醒已关闭" }
+        let c = Self.calendar.dateComponents([.month,.day,.weekday],from:item.fire)
+        let names = ["日","一","二","三","四","五","六"]
+        let date = Self.calendar.isDate(now,inSameDayAs:item.fire) ? "今天" :
+            "\(c.month!) 月 \(c.day!) 日 周\(names[c.weekday!-1])"
+        return "下次　\(date) \(item.clock)　\(item.activity.spec.title)"
+    }
+    // A snooze may not cover the following activity. Return that activity to
+    // explain the conflict in chat instead of promising an obsolete reminder.
+    @discardableResult
+    func respond(_ notice:ReminderNotice, delay:Int, now:Date) -> ReminderNotice? {
+        guard !notice.preview, due(at:now) == notice, [0,5,10].contains(delay) else { return nil }
+        let i = index(notice.activity)
+        let until = now.addingTimeInterval(TimeInterval(delay*60))
+        let conflict = delay == 0 ? nil : next(after:now).flatMap { $0.fire <= until ? $0 : nil }
+        if delay == 0 || conflict != nil {
+            rules[i].acknowledged = notice.scheduled
+            rules[i].delayedFrom = nil
+            rules[i].delayedUntil = nil
+        } else {
+            rules[i].delayedFrom = notice.scheduled
+            rules[i].delayedUntil = until
+        }
+        save()
+        return conflict
+    }
+    func claimWave(_ notice:ReminderNotice) -> Bool {
+        guard wave else { return false }
+        if notice.preview { return true }
+        let i = index(notice.activity)
+        guard rules[i].wavedFor != notice.fire else { return false }
+        rules[i].wavedFor = notice.fire
+        save()
+        return true
+    }
+}
