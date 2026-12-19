@@ -1,27 +1,21 @@
 import Foundation
 
-// Only the desktop session is a destination. CLI UUIDs locate the event
-// stream and must never be treated as an additional desktop task.
+// Cowork only. Use on-disk desktop metadata and its paired local audit log.
 final class ClaudeStore {
-    private let app:URL, projects:URL
+    private let app:URL
     private let fs = FileManager.default
     private let decoder = JSONDecoder()
     private let iso = ISO8601DateFormatter(), plain = ISO8601DateFormatter()
-    init(desktop:URL? = nil, projects:URL? = nil) {
+    init(desktop:URL? = nil) {
         let home = FileManager.default.homeDirectoryForCurrentUser
         app = desktop ?? home.appendingPathComponent("Library/Application Support/Claude")
-        let config = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"].flatMap {
-            $0.hasPrefix("/") ? URL(fileURLWithPath:$0) : nil
-        } ?? home.appendingPathComponent(".claude")
-        self.projects = projects ?? config.appendingPathComponent("projects")
         iso.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
     }
 
     private struct Session:Decodable {
-        let sessionId, cliSessionId, title:String?
+        let sessionId, title:String?
         let isArchived, isRunning, lastTurnCutShort, interruptedAwaitingPerson:Bool?
         let createdAt, lastActivityAt, lastTurnEdgeAt, latestUserFrameAt, errorAt, interruptedByQuitAt, completedAt:Int64?
-        let completedTurns:Int?
     }
     private struct Block:Decodable { let type,name:String? }
     private struct Message:Decodable {
@@ -47,7 +41,7 @@ final class ClaudeStore {
         var phase = Phase.unknown
         var start:Int64 = 0, time:Int64 = 0, promptAt:Int64 = 0
         var activity = "", completion = ""
-        mutating func advance(_ e:Event, _ at:Int64, cowork:Bool, interrupted:Bool) {
+        mutating func advance(_ e:Event, _ at:Int64, interrupted:Bool) {
             guard e.isSidechain != true, e.isMeta != true, e.parent_tool_use_id == nil,
                   at > 0, at >= time else { return }
             var kind = "", state = Phase.running
@@ -62,8 +56,6 @@ final class ClaudeStore {
                 let reason = e.message?.stop_reason ?? ""
                 if e.isApiErrorMessage == true || ["max_tokens","refusal","error","context_window_exceeded"].contains(reason) {
                     state = .stopped
-                } else if !cowork && ["end_turn","stop_sequence"].contains(reason) {
-                    state = .done
                 } else if let call = blocks.last(where:{$0.type == "tool_use" || $0.type == "server_tool_use"}) {
                     switch call.name {
                     case "Bash","PowerShell": kind = "commandExecution"
@@ -120,7 +112,7 @@ final class ClaudeStore {
         metas[url]=(s,m)
         return m
     }
-    private func events(_ url:URL, stamp s:Stamp, cowork:Bool) -> Trace {
+    private func events(_ url:URL, stamp s:Stamp) -> Trace {
         touched.insert(url)
         let prev=tails[url]
         if let prev,prev.stamp==s { return prev.trace }
@@ -154,14 +146,14 @@ final class ClaudeStore {
                 let interrupted = e.type=="user" && e.sourceToolAssistantUUID==nil &&
                     line.range(of:Data("[Request interrupted by user".utf8)) != nil &&
                     e.message?.content?.contains(where:{$0.type=="tool_result"}) != true
-                t.advance(e,Int64((date.timeIntervalSince1970*1000).rounded()),cowork:cowork,interrupted:interrupted)
+                t.advance(e,Int64((date.timeIntervalSince1970*1000).rounded()),interrupted:interrupted)
             }
         } catch {return prev?.trace ?? t}
         tails[url]=Cursor(stamp:s,offset:next,trace:t)
         return t
     }
 
-    private func row(_ session:Session, id:String, source:TaskSource, trace t:Trace,
+    private func row(_ session:Session, id:String, trace t:Trace,
                      now:Int64, retention:Retention) -> TaskRow? {
         let user=max(session.latestUserFrameAt ?? 0,t.promptAt), edge=session.lastTurnEdgeAt ?? 0
         let end=session.completedAt ?? 0
@@ -188,65 +180,43 @@ final class ClaudeStore {
         let done=phase == .done
         let horizon:Int64=session.isRunning==true ? 36*3600 : 1800
         guard done ? when/1000>now-retention.seconds : when/1000>now-horizon else {return nil}
-        let initial=source == .cowork && t.start>0 ? t.start :
-            (user>0 && user<=when ? user : (t.start>0 ? t.start : (session.createdAt ?? when)))
+        let initial=t.start>0 ? t.start :
+            (user>0 && user<=when ? user : (session.createdAt ?? when))
         let start=min(when,max(1,initial))
         let title=(session.title ?? "").prefix(180).split(whereSeparator:\.isWhitespace).joined(separator:" ")
         return TaskRow(id:id,name:title,started:start/1000,event:kind,eventTime:when/1000,
                        finishedAt:done ? when/1000 : nil,turnID:done ? (t.completion.isEmpty ? String(when) : t.completion) : "",
-                       source:source)
+                       source:.cowork)
     }
     func read(now:Int64=Int64(Date().timeIntervalSince1970),retention:Retention = .five) throws -> [TaskRow] {
         touched.removeAll(keepingCapacity:true)
         defer { metas=metas.filter{touched.contains($0.key)}; tails=tails.filter{touched.contains($0.key)} }
-        let roots:[(TaskSource,String)]=[(.code,"claude-code-sessions"),(.cowork,"local-agent-mode-sessions")]
+        let root=app.appendingPathComponent("local-agent-mode-sessions",isDirectory:true)
+        guard fs.fileExists(atPath:root.path) else {throw StoreError.missing}
         var retained=[String:TaskRow]()
-        var found=false
-        var files=[String:URL]()
         let cutoff=now-1800
-        for (source,subdir) in roots {
-            let root=app.appendingPathComponent(subdir)
-            guard fs.fileExists(atPath:root.path) else {continue}
-            found=true
-            if source == .code {
-                for project in try entries(projects,dirs:true) {
-                    for log in try entries(project,dirs:false) where log.pathExtension == "jsonl" {
-                        let key=log.deletingPathExtension().lastPathComponent.lowercased()
-                        guard UUID(uuidString:key) != nil else {continue}
-                        if let old=files[key],let prev=stamp(old),let latest=stamp(log),latest.changed<=prev.changed {continue}
-                        files[key]=log
-                    }
-                }
-            }
-            for account in try entries(root,dirs:true) {
-                for org in try entries(account,dirs:true) {
-                    for path in try entries(org,dirs:false) where path.pathExtension=="json" && path.lastPathComponent.hasPrefix("local_") {
-                        let label=path.deletingPathExtension().lastPathComponent
-                        guard let uuid=UUID(uuidString:String(label.dropFirst(6))),
-                              let m=session(path), m.isArchived != true,
-                              m.sessionId==nil || m.sessionId==label else {continue}
-                        let log:URL?
-                        if source == .code {
-                            log=m.cliSessionId.flatMap{files[$0.lowercased()]}
-                        } else {
-                            let folder=path.deletingPathExtension()
-                            if (try? folder.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==true {continue}
-                            log=folder.appendingPathComponent("audit.jsonl")
-                        }
-                        let s=log.flatMap{stamp($0)}
-                        let fresh=(s?.changed.timeIntervalSince1970 ?? 0)>=Double(cutoff)
-                        if !fresh && m.isRunning != true &&
-                           max(m.latestUserFrameAt ?? 0,m.lastActivityAt ?? 0,m.completedAt ?? 0,m.createdAt ?? 0)/1000<cutoff {continue}
-                        var t=Trace()
-                        if let log,let s {t=events(log,stamp:s,cowork:source == .cowork)}
-                        guard let task=row(m,id:uuid.uuidString.lowercased(),source:source,trace:t,now:now,retention:retention) else { continue }
-                        if let old=retained[task.key],old.eventTime>task.eventTime { continue }
-                        retained[task.key]=task
-                    }
+        for account in try entries(root,dirs:true) {
+            for org in try entries(account,dirs:true) {
+                for path in try entries(org,dirs:false) where path.pathExtension=="json" && path.lastPathComponent.hasPrefix("local_") {
+                    let label=path.deletingPathExtension().lastPathComponent
+                    let key=String(label.dropFirst(6))
+                    guard let uuid=UUID(uuidString:key),uuid.uuidString.lowercased()==key.lowercased(),
+                          let m=session(path),m.isArchived != true,
+                          m.sessionId==nil || m.sessionId==label else {continue}
+                    let folder=path.deletingPathExtension()
+                    if (try? folder.resourceValues(forKeys:[.isSymbolicLinkKey]).isSymbolicLink)==true {continue}
+                    let audit=folder.appendingPathComponent("audit.jsonl")
+                    let s=stamp(audit)
+                    let fresh=(s?.changed.timeIntervalSince1970 ?? 0)>=Double(cutoff)
+                    if !fresh && m.isRunning != true &&
+                       max(m.latestUserFrameAt ?? 0,m.lastActivityAt ?? 0,m.completedAt ?? 0,m.createdAt ?? 0)/1000<cutoff {continue}
+                    let trace=s.map{events(audit,stamp:$0)} ?? Trace()
+                    guard let task=row(m,id:uuid.uuidString.lowercased(),trace:trace,now:now,retention:retention) else {continue}
+                    if let old=retained[task.key],old.eventTime>task.eventTime {continue}
+                    retained[task.key]=task
                 }
             }
         }
-        guard found else { throw StoreError.missing }
         return Array(retained.values)
     }
 }
@@ -261,7 +231,7 @@ struct FeedSnapshot {
         if !rows.isEmpty {return nil}
         if codexIssue != nil && claudeIssue != nil {return "同步重试中"}
         if codexIssue != nil {return "Codex 不可用"}
-        if claudeIssue != nil {return "Claude 不可用"}
+        if claudeIssue != nil {return "Cowork 不可用"}
         return nil
     }
 }
@@ -286,7 +256,7 @@ final class TaskFeed {
     }
     func read(filter:SourceFilter,retention:Retention,now:Int64=Int64(Date().timeIntervalSince1970)) -> FeedSnapshot {
         let codex=self.codex,claude=self.claude
-        if filter != .claude {a.update{try codex.read(now:now,retention:retention)}} else {a=Slot()}
+        if filter != .cowork {a.update{try codex.read(now:now,retention:retention)}} else {a=Slot()}
         if filter != .codex {b.update{try claude.read(now:now,retention:retention)}} else {b=Slot()}
         let rows=(a.rows+b.rows).filter{!$0.finished || $0.secondsRemaining(now,retention:retention)>0}.sorted {
             if $0.finished != $1.finished {return !$0.finished}

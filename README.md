@@ -1,8 +1,8 @@
 # 明前奶绿桌宠 × 花店弹幕机
 
-奶绿在桌面陪你写代码。Codex 和 Claude 的任务共用一条弹幕栏，完成后变成置顶 Super Chat，点一下就能回到对应会话。
+奶绿在桌面陪你工作。花店弹幕机把本机的 Codex 和 Claude Cowork 任务放在一起，完成后变成可点击的置顶 Super Chat。任务显示无需窗口授权。
 
-**[下载 Mac 版 v1.3.0（约 56 MB）](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.3.0/nailv-desktop-v1.3.0-macOS-arm64.zip)**　·　[版本记录与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.3.0)　·　[离线使用说明](Mac/使用说明.txt)
+**[下载 Mac 版 v1.4.0 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.4.0/nailv-desktop-v1.4.0-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.4.0/nailv-desktop-v1.4.0-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.4.0)　·　[离线说明](Mac/使用说明.txt)
 
 ![明前奶绿挥手，旁边是 Codex 完成卡片和 Claude 任务气泡。画面使用示例任务。](docs/cover.jpg)
 
@@ -10,8 +10,8 @@
 
 需要 **Apple 芯片 Mac（M 系列）和 macOS 13 或以上**。桌宠和本地提醒可离线运行，无需另装 Live2D、Xcode、Node.js 或 Python，也无需为本应用配置 API Key。暂不提供 Intel、Windows 或手机端程序。
 
-1. 下载上面的 ZIP，在 Mac 上解压。用 GitHub 的 **Code → Download ZIP** 下载整个项目时，在 `Mac/` 文件夹里可以找到同一款应用。
-2. 把 **花店桌宠与弹幕机.app** 整个拖到「应用程序」，双击打开。菜单栏会出现叶子和双气泡两个图标。启动器随后自动退出。
+1. 双击打开 DMG，将左侧的 **花店桌宠与弹幕机** 拖到右侧的 **Applications（应用程序）**。复制完成后推出磁盘映像。备用 ZIP 解压后也带有应用程序快捷方式。
+2. 从「应用程序」启动。菜单栏会出现叶子和双气泡两个图标。启动后弹幕机会自动查找本机任务记录，无需设置窗口权限。
 3. 拖动奶绿摆好位置，单击看她摇头，按住 Option 单击眨眼，双击鼓脸。右键可选「原地小跳」「日常动作」「安静待机」等。弹幕机右上角的「…」可以打开所有配置。
 
 > **首次打开**　此版为本地临时签名，未经 Apple 公证。若提示无法验证开发者，请先核对来源和下方校验值。确认可信后，可按 [Apple 的官方说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」里为此应用选择「仍要打开」。如提示已损坏或包含恶意软件，请停止运行。
@@ -21,20 +21,22 @@
 | 想用的功能 | 需要做什么 |
 | --- | --- |
 | 只想和奶绿互动 | 打开后即可用。可在双气泡菜单选择「退出花店弹幕机」，重开时右键奶绿，选择「打开花店弹幕机」。 |
-| 看 Codex 任务 | 安装并登录 Mac 版 Codex，启动一个本地任务。弹幕机的「任务来源」可选「仅 Codex」。 |
-| 看 Claude 任务 | 登录 Claude 桌面端，在 Code 或 Cowork 中开始本地任务。普通聊天、网页端、云端任务和没有桌面会话关联的终端任务不在支持范围内。 |
-| 同时看两边 | 保留默认的「Codex 和 Claude」。只有一个客户端时，切到相应来源即可。 |
+| 看 Codex 任务 | 在这台 Mac 上用 Codex 发起一次任务，弹幕机会读取本机状态记录。 |
+| 看 Cowork 任务 | 仅支持写入本机的 Claude Cowork 任务。只保存在云端的会话不会显示。 |
+| 选择任务来源 | 「… → 任务来源」可选「Codex 和 Cowork」「仅 Codex」或「仅 Cowork」。 |
 | 让奶绿定时提醒 | 打开「… → 日程表」，选一项，修改时间并勾选「启用提醒」。五项预设默认全关。 |
 | 在微信上接收提醒 | 本人微信需支持 ClawBot。先启用具体日程，再按下方步骤绑定并打开推送。 |
 
 ### 任务弹幕
 
-<img align="right" width="290" src="docs/overlay.png" alt="使用模拟数据展示本地收工提醒和两种任务来源">
+<img align="right" width="284" src="docs/overlay.png" alt="示例中的 Cowork 和 Codex 完成卡与运行气泡">
 
-- **Codex** 使用米白色气泡和红色完成卡。**Claude Code 与 Cowork** 使用浅绿色气泡和黄色完成卡。
-- 成功完成后默认置顶 **5 分钟**。「完成后保留」可改为 1、5、15、30 分钟或立即移除。点卡片后，系统接受跳转时卡片会变灰淡出，下方任务向上补位。
-- 点击气泡会请求对应客户端打开会话。标题栏可拖动，任务可滚动翻页。分享屏幕前可打开「隐藏会话标题」。
-- **找不到任务时**，在「…」中查看对应来源状态。先确认同一 Mac 用户下有新任务，然后点「立即刷新」。客户端升级可能改变本地记录或会话链接格式。
+- **Codex** 使用米白色气泡和红色完成卡。**Claude Cowork** 使用浅绿色气泡和黄色完成卡。
+- 成功完成的任务默认置顶 **5 分钟**。可在「完成后保留」中改为 1、5、15、30 分钟或立即移除。点击卡片会请求客户端打开对应会话。系统接受跳转后卡片变灰淡出，下面的任务向上补位。
+- 拖动标题栏可移动窗口，滚动任务区可翻页。分享屏幕前可勾选「隐藏会话标题」。
+- **找不到任务时**，在「…」中查看对应来源的状态。确认本机有新任务后可点「立即刷新」。「本地暂无任务」只表示没有可显示的本机记录。
+
+[新版 Cowork 通常在云端运行](https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork)。即使从桌面端启动，只有云端记录的任务也不会出现在弹幕机中。此版本不检测普通 ChatGPT、Claude 聊天、Claude Code 或浏览器窗口。
 
 <br clear="both">
 
@@ -57,13 +59,13 @@
 
 ## 本地数据与隐私
 
-桌宠不读取聊天。弹幕机约每 1.6 秒刷新所选来源，在本机读取任务状态和标题。展示任务无需向本项目提供账号密码或大模型密钥。界面示例均为虚构任务。
+桌宠不读取聊天。弹幕机约每 1.6 秒刷新所选来源的本地任务记录。无需辅助功能、系统与 App 保护覆盖、屏幕录制或完全磁盘访问。只在使用微信小管家时才需要微信连接和本机钥匙串。界面示例均为虚构任务。
 
 <details>
 <summary>查看本地路径和兼容性</summary>
 
 - Codex 只读打开 `~/.codex/state_5.sqlite` 和 `~/.codex/thread_history_1.sqlite`。若弹幕机进程收到绝对路径的 `CODEX_HOME`，则使用该目录。
-- Claude 桌面会话位于 `~/Library/Application Support/Claude/` 下的 `claude-code-sessions` 和 `local-agent-mode-sessions`。应用还解析与会话对应的 `~/.claude/projects` 事件日志和 Cowork 的 `audit.jsonl`。如果进程收到绝对路径的 `CLAUDE_CONFIG_DIR`，则在该目录中查找 `projects`。
+- Cowork 只读取 `~/Library/Application Support/Claude/local-agent-mode-sessions/` 下的 `local_<UUID>.json` 及同名目录的 `audit.jsonl`。不读取 Claude Code 项目目录或浏览器数据。
 - 客户端日志可能包含对话。弹幕机使用事件类型、时间、工具名和状态标记判断进度，不存档会话正文。任务筛选、窗口位置和已查看卡片的短期摘要存放在本机。
 - 微信采用腾讯 iLink 接口，只有发起扫码或恢复绑定时才连接微信服务。凭证和接收进度保存在本机钥匙串。小管家只处理绑定账号的私聊指令，不把任务标题、聊天记录或项目文件发到微信。
 
@@ -71,10 +73,10 @@
 
 ## 校验与更新
 
-下载 [校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.3.0/nailv-desktop-v1.3.0-macOS-arm64.zip.sha256) 和 [应用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.3.0/nailv-desktop-v1.3.0-macOS-arm64.zip) 到同一目录，从该目录运行以下命令。命令仅用于核对文件完整性。
+下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.4.0/nailv-desktop-v1.4.0-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.4.0/nailv-desktop-v1.4.0-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.4.0/nailv-desktop-v1.4.0-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
 
 ```sh
-shasum -a 256 -c nailv-desktop-v1.3.0-macOS-arm64.zip.sha256
+shasum -a 256 -c nailv-desktop-v1.4.0-macOS-arm64.dmg.sha256
 ```
 
 更新前请从叶子和双气泡菜单分别退出，再替换应用。卸载前如有绑定请先断开微信。窗口丢失时，重新打开组合应用，或者使用「回到屏幕右下角」和「移到奶绿旁边」。
@@ -85,8 +87,8 @@ shasum -a 256 -c nailv-desktop-v1.3.0-macOS-arm64.zip.sha256
 | --- | --- |
 | [Mac](Mac) | 可直接运行的应用与中文使用说明 |
 | [src/pet](src/pet) | 桌宠 2.2.4，Objective-C++、Metal、动作与交互测试 |
-| [src/overlay](src/overlay) | 弹幕机 1.8.0，Swift、AppKit、SQLite、日程和微信接口 |
-| [src/launcher](src/launcher) | 组合启动器 1.3.0，依次打开两个组件并避免重复启动 |
+| [src/overlay](src/overlay) | 弹幕机 1.9.0，Swift、AppKit、SQLite、日程和微信接口 |
+| [src/launcher](src/launcher) | 组合启动器 1.4.0，依次打开两个组件并避免重复启动 |
 
 仅重新编译才需要安装带 Swift 编译器和 macOS SDK 的 Xcode 命令行工具。在 Apple 芯片 Mac 上保留完整仓库，从根目录运行以下命令。
 
@@ -96,6 +98,8 @@ bash build.sh test
 ```
 
 每次构建都在独立的 `build/run.*/` 目录中进行，应用在对应的 `dist/` 里。测试需要 Mac 图形会话，使用临时数据库、模拟会话和离线微信接口。构建直接复用 `Mac/` 中的运行模型、头像和图标。这里提供的是应用运行源码和绑定后的模型，不含原始立绘工程、Cubism Editor 工程或官方直播模型。
+
+需要重新打包时，在独立的 Python 3 环境中安装 `dmgbuild==1.6.7`，运行 `bash packaging/package.sh`。脚本从 `Mac/` 读取已签名的公开版应用，生成 DMG、ZIP 和 SHA-256 校验文件。直接下载应用无需安装这些工具。
 
 ## 关于作品
 

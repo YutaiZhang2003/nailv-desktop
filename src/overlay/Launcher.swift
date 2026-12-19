@@ -5,7 +5,7 @@ enum Launcher {
     static func bundle(for url:URL) -> String? {
         switch (url.scheme,url.host) {
         case ("codex","threads"): return TaskSource.codex.bundleID
-        case ("claude","claude.ai"): return TaskSource.code.bundleID
+        case ("claude","claude.ai"): return TaskSource.cowork.bundleID
         default: return nil
         }
     }

@@ -4,30 +4,27 @@ import CryptoKit
 
 enum TaskSource: String {
     case codex = "Codex"
-    case code = "Claude Code"
     case cowork = "Claude Cowork"
     var bundleID:String { self == .codex ? "com.openai.codex" : "com.anthropic.claudefordesktop" }
-    var appName:String { self == .codex ? "Codex" : "Claude" }
+    var appName:String { rawValue }
     var shortName:String { self == .cowork ? "Cowork" : rawValue }
     func url(_ id:String) -> URL? {
         guard let uuid = UUID(uuidString:id), uuid.uuidString.lowercased() == id.lowercased() else { return nil }
         let key = uuid.uuidString.lowercased()
-        // Use a validated local session ID. The UUID of the underlying
-        // Claude Code transcript is different from the desktop route.
+        // Only validated local session IDs may be passed to a client.
         switch self {
         case .codex: return URL(string:"codex://threads/" + key)
-        case .code: return URL(string:"claude://claude.ai/epitaxy/local_" + key)
         case .cowork: return URL(string:"claude://claude.ai/cowork/local_" + key)
         }
     }
 }
 enum SourceFilter:Int, CaseIterable {
-    case both, codex, claude
+    case both = 0, codex = 1, cowork = 2
     var label:String {
         switch self {
-        case .both: return "Codex 和 Claude"
+        case .both: return "Codex 和 Cowork"
         case .codex: return "仅 Codex"
-        case .claude: return "仅 Claude"
+        case .cowork: return "仅 Cowork"
         }
     }
 }
@@ -180,7 +177,7 @@ struct TaskStore {
         ORDER BY a.rollout_ordinal DESC LIMIT 1
       )
      WHERE t.archived=0 AND t.attached_thread_parent_id IS NULL
-       AND t.source IN ('vscode', 'cli', '{"custom":"chatgpt"}', '{"custom":"atlas"}')
+       AND t.source IN ('vscode', 'cli')
        AND coalesce(t.thread_source,'user') NOT IN ('subagent','guardian_review')
        AND t.updated_at_ms >= ?1
        AND tt.started_at>0

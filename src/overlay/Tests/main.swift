@@ -18,7 +18,7 @@ let fake = [
 ]
 let now: Int64 = 1800000000
 var data = fake.map { TaskRow(id:UUID().uuidString.lowercased(),name:$0.0,started:now-Int64($0.2),event:$0.1,eventTime:now) }
-data[2].source = .code
+data[2].source = .cowork
 data[3].source = .cowork
 view.issue = nil
 view.now = now
@@ -282,7 +282,7 @@ view.onReflow = originalReflow
 // Deliberately reuse one UUID and turn ID across providers. Pressing
 // the mouse before a source change must never launch the other app.
 var same = completed
-same.source = .code
+same.source = .cowork
 assert(same.key != completed.key && same.completionID != completed.completionID)
 var routed=[TaskSource]()
 view.onClick = { row,accept in routed.append(row.source); accept(true) }
@@ -294,13 +294,13 @@ assert(routed.isEmpty)
 view.setTasks([same,completed],animate:false)
 click(view.rowBox(0))
 view.advanceExits(at:ProcessInfo.processInfo.systemUptime+2)
-assert(routed == [.code] && view.visible == [completed])
+assert(routed == [.cowork] && view.visible == [completed])
 view.setTasks([completed,same],animate:false)
 assert(view.visible == [completed])
 let mixedDemo = [
-    TaskRow(id:UUID().uuidString,name:"核对奶绿的动作与表情",started:now-142,event:"",eventTime:now-14,finishedAt:now-14,source:.code),
+    TaskRow(id:UUID().uuidString,name:"核对奶绿的动作与表情",started:now-142,event:"",eventTime:now-14,finishedAt:now-14,source:.cowork),
     TaskRow(id:UUID().uuidString,name:"优化桌宠的袖口过渡",started:now-102,event:"fileChange",eventTime:now),
-    TaskRow(id:UUID().uuidString,name:"运行桌宠动画测试",started:now-75,event:"commandExecution",eventTime:now,source:.code),
+    TaskRow(id:UUID().uuidString,name:"运行桌宠动画测试",started:now-75,event:"commandExecution",eventTime:now,source:.cowork),
     TaskRow(id:UUID().uuidString,name:"整理本周的项目资料",started:now-46,event:"input",eventTime:now,source:.cowork)
 ]
 view.setTasks([],animate:false)
@@ -316,7 +316,7 @@ view.rebuildTargets()
 assert(mixedDemo.allSatisfy{view.name(for:$0)==$0.anonymous})
 savePreview("masked.png")
 view.privacy=false
-view.filter = .claude
+view.filter = .cowork
 view.setTasks(Array(mixedDemo.suffix(2)),animate:false)
 savePreview("claude-only.png")
 view.filter = .both
@@ -326,12 +326,12 @@ print("PASS   dual-source identity, press/release race, mixed row clicks, privac
 let redPin=TaskRow(id:UUID().uuidString,name:"完成弹幕机的交互测试",started:now-382,event:"",eventTime:now-107,finishedAt:now-107)
 let four=[mixedDemo[1],mixedDemo[2],mixedDemo[0],redPin]
 view.setTasks(four,animate:false)
-assert(view.visible.map(\.source)==[.code,.codex,.codex,.code])
+assert(view.visible.map(\.source)==[.cowork,.codex,.codex,.cowork])
 savePreview("preview.png",scale:2)
 var earlier=mixedDemo[0]
 earlier.finishedAt=now-135
 view.setTasks([mixedDemo[2],mixedDemo[1],redPin,earlier],animate:false)
-assert(view.visible.map(\.source)==[.codex,.code,.code,.codex])
+assert(view.visible.map(\.source)==[.codex,.cowork,.cowork,.codex])
 savePreview("swapped.png",scale:2)
 let extra=TaskRow(id:UUID().uuidString,name:"收纳调试笔记",started:now-200,event:"",eventTime:now-120,finishedAt:now-120,source:.cowork)
 view.setTasks(four+[extra],animate:false)

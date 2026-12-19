@@ -259,7 +259,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let tip = board.status
         let cx=board.tasks.filter{$0.source == .codex && !$0.finished}.count
-        let split=filter == .both ? "\nCodex 运行中 \(cx) · Claude 运行中 \(running-cx)" : "\n" + filter.label
+        let split=filter == .both ? "\nCodex 运行中 \(cx) · Cowork 运行中 \(running-cx)" : "\n" + filter.label
         item.button?.toolTip = "花店弹幕机 · " + tip + split + (board.notice.map { "\n奶绿提醒 · " + $0.activity.spec.title } ?? "")
         let mark = board.notice == nil ? "bubble.left.and.bubble.right.fill" : "bell.badge.fill"
         if item.button?.image?.accessibilityDescription != mark {
@@ -294,7 +294,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func addSourceStatus(_ source:TaskSource, issue:String?) {
         let codex=source == .codex
         let app=source.appName
-        let enabled=codex ? filter != .claude : filter != .codex
+        let enabled=codex ? filter != .cowork : filter != .codex
         let rows=board.tasks.filter{($0.source == .codex)==codex}
         let active=rows.filter{!$0.finished}.count, done=rows.count-active
         let running=NSRunningApplication.runningApplications(withBundleIdentifier:source.bundleID).contains{$0.isFinishedLaunching}
@@ -304,13 +304,14 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else if !initialized { info="连接中" }
         else if !rows.isEmpty {
             info=[active>0 ? "\(active) 个进行中" : nil,done>0 ? "\(done) 个已完成" : nil].compactMap{$0}.joined(separator:" · ")
-        } else {info=running ? "已就绪 · 空闲" : "空闲 · 应用未启动"}
+        } else if !codex { info="本地暂无任务" }
+        else {info=running ? "已就绪 · 空闲" : "空闲 · 应用未启动"}
         let e=add(app+" · "+info,#selector(showApplication(_:)))
         e.tag=codex ? 0 : 1
         let symbol = enabled && issue != nil ? "exclamationmark.triangle" :
             !enabled ? "minus.circle" : active>0 ? "waveform" : running ? "checkmark.circle" : "moon"
         e.image=NSImage(systemSymbolName:symbol,accessibilityDescription:info)
-        e.toolTip=codex ? "打开 Codex" : "打开 Claude，支持本地 Claude Code 和 Cowork 任务"
+        e.toolTip=codex ? "打开 Codex" : "打开 Claude。仅显示保存在此 Mac 上的 Cowork 任务，云端会话不会出现。"
     }
     private func checkSchedule(now:Date = Date()) {
         schedule.refreshTimeZone(now:now)
@@ -441,7 +442,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         checkSchedule()
     }
     @objc private func showApplication(_ sender:NSMenuItem) {
-        let source:TaskSource=sender.tag == 0 ? .codex : .code
+        let source:TaskSource=sender.tag == 0 ? .codex : .cowork
         let ws=NSWorkspace.shared
         guard let url=ws.urlForApplication(withBundleIdentifier:source.bundleID),
               Bundle(url:url)?.bundleIdentifier==source.bundleID else {NSSound.beep();return}
@@ -488,7 +489,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         addSchedule()
         weixin.addMenu(to:menu)
         addSourceStatus(.codex,issue:codexIssue)
-        addSourceStatus(.code,issue:claudeIssue)
+        addSourceStatus(.cowork,issue:claudeIssue)
         menuTasks = board.pinned + board.regular
         if !menuTasks.isEmpty { menu.addItem(.separator()) }
         for (i,t) in menuTasks.enumerated() {
