@@ -3,7 +3,106 @@ import Foundation
 import ImageIO
 
 let app = NSApplication.shared
+do {
+    let key="AXTrustedCheckOptionTargetBundleIdentifier"
+    let prompt="AXTrustedCheckOptionPrompt"
+    for client in [TaskSource.chat,TaskSource.gpt] {
+        let check=ChatAccess.options(for:client,prompt:false,scoped:true)
+        assert(check[key] as? String == client.bundleID && check[prompt] as? Bool == false)
+        let ask=ChatAccess.options(for:client,prompt:true,scoped:true)
+        assert(ask[key] as? String == client.bundleID && ask[prompt] as? Bool == true)
+        let legacy=ChatAccess.options(for:client,prompt:true,scoped:false)
+        assert(legacy.isEmpty)
+    }
+    assert(ChatAccess.options(for:.codex,prompt:true,scoped:true).isEmpty)
+    print("PASS   per-client requests, silent checks, no wildcard or legacy expansion")
+}
 app.setActivationPolicy(.prohibited)
+// Offscreen guide with fake callbacks only. Never request OS access in tests.
+func guideChecks() {
+    let domain="io.github.nailv-desktop.guide-test."+UUID().uuidString
+    let prefs=UserDefaults(suiteName:domain)!
+    defer {prefs.removePersistentDomain(forName:domain)}
+    assert(!ChatAccess.shouldOffer(supported:false,installed:[.gpt,.chat],prefs:prefs))
+    assert(!ChatAccess.shouldOffer(supported:true,installed:[],prefs:prefs))
+    assert(ChatAccess.shouldOffer(supported:true,installed:[.chat],prefs:prefs))
+    prefs.set(true,forKey:ChatAccess.introKey)
+    assert(!ChatAccess.shouldOffer(supported:true,installed:[.gpt,.chat],prefs:prefs))
+    var requests=[Set<TaskSource>]()
+    var closed=0
+    func make(_ available:Set<TaskSource>,initial:Set<TaskSource> = [],first:Bool=true)->AccessGuide {
+        let panel=AccessGuide(available:available,initial:initial,firstLaunch:first)
+        panel.apply={requests.append($0)}
+        panel.onClose={closed+=1}
+        panel.window.appearance=NSAppearance(named:.aqua)
+        return panel
+    }
+    func button(_ g:AccessGuide,_ title:String)->NSButton {
+        let buttons=g.window.contentView!.subviews.compactMap{$0 as? NSButton}
+        guard let b=buttons.first(where:{$0.title==title}) else {fatalError("Missing button "+title)}
+        return b
+    }
+    func preview(_ g:AccessGuide,_ name:String) {
+        let v=g.window.contentView!
+        v.layoutSubtreeIfNeeded()
+        for item in v.subviews {
+            assert(v.bounds.contains(item.frame))
+            if let label=item as? NSTextField,let cell=label.cell {
+                let required=cell.cellSize(forBounds:rect(0,0,label.bounds.width,999))
+                assert(required.height <= label.bounds.height + 2,"Clipped text: "+label.stringValue)
+            }
+        }
+        let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(v.bounds.width)*2,pixelsHigh:Int(v.bounds.height)*2,
+                bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+        bitmap.size=v.bounds.size
+        v.cacheDisplay(in:v.bounds,to:bitmap)
+        try! bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:name+".png"))
+    }
+    let skip=make([.chat])
+    assert(!button(skip,"ChatGPT").isEnabled && !button(skip,"申请权限").isEnabled)
+    assert(button(skip,"Claude").state == .off)
+    button(skip,"暂时跳过").performClick(nil)
+    assert(requests.isEmpty && closed==1)
+    let one=make([.chat])
+    button(one,"Claude").performClick(nil)
+    assert(one.selection == [.chat] && requests.isEmpty)
+    button(one,"申请权限").performClick(nil)
+    assert(requests==[[.chat]] && one.requesting)
+    button(one,"重新申请").performClick(nil)
+    assert(requests==[[.chat],[.chat]])
+    button(one,"完成").performClick(nil)
+    let both=make([.chat,.gpt])
+    assert(both.selection.isEmpty && !button(both,"申请权限").isEnabled)
+    button(both,"ChatGPT").performClick(nil)
+    button(both,"Claude").performClick(nil)
+    assert(requests.count==2 && both.selection==[.chat,.gpt])
+    preview(both,"guide-select")
+    both.status={app in app == .gpt ? .permission : .online}
+    button(both,"申请权限").performClick(nil)
+    assert(requests.count==3 && requests.last==[.gpt,.chat])
+    preview(both,"guide-settings")
+    both.window.appearance=NSAppearance(named:.darkAqua)
+    preview(both,"guide-dark")
+    both.status={_ in .online}
+    both.refresh()
+    let live=both.window.contentView!.subviews.compactMap{$0 as? NSTextField}.filter{$0.stringValue.contains("已连接")}
+    assert(live.count==2)
+    button(both,"上一步").performClick(nil)
+    assert(both.selection==[.chat,.gpt] && !both.requesting)
+    button(both,"Claude").performClick(nil)
+    button(both,"ChatGPT").performClick(nil)
+    assert(button(both,"只用本地任务").isEnabled)
+    button(both,"取消").performClick(nil)
+    assert(requests.count==3)
+    let change=make([.chat,.gpt],initial:[.gpt,.chat],first:false)
+    button(change,"Claude").performClick(nil)
+    button(change,"ChatGPT").performClick(nil)
+    button(change,"只用本地任务").performClick(nil)
+    assert(requests.last?.isEmpty==true && closed==4)
+    print("PASS   guide offer, skip, missing client, no implicit grant, one or both, retry, live status, local-only")
+}
+guideChecks()
+
 let view = Board(avatar:NSImage(contentsOfFile:"Portrait.png"))
 let win = NSPanel(contentRect:view.frame,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
 win.isOpaque = false
@@ -316,12 +415,23 @@ view.rebuildTargets()
 assert(mixedDemo.allSatisfy{view.name(for:$0)==$0.anonymous})
 savePreview("masked.png")
 view.privacy=false
-view.filter = .cowork
+view.filter = .claude
 view.setTasks(Array(mixedDemo.suffix(2)),animate:false)
 savePreview("claude-only.png")
 view.filter = .both
 view.setTasks([],animate:false)
 print("PASS   dual-source identity, press/release race, mixed row clicks, privacy, badges")
+do {
+    let chat=TaskRow(id:UUID().uuidString,name:"整理今天的三件小事",started:now-64,event:"",eventTime:now-8,finishedAt:now-8,source:.chat)
+    let gpt=TaskRow(id:UUID().uuidString,name:"给花店写一段简介",started:now-60,event:"",eventTime:now-4,finishedAt:now-4,source:.gpt)
+    let first=TaskRow(id:UUID().uuidString,name:"校对本周的读书笔记",started:now-3,event:"reasoning",eventTime:now,source:.gpt)
+    let second=TaskRow(id:UUID().uuidString,name:"整理项目资料",started:now-1,event:"reasoning",eventTime:now,source:.chat)
+    view.setTasks([chat,gpt,first,second],animate:false)
+    assert(view.visible.map(\.source)==[.gpt,.chat,.gpt,.chat])
+    savePreview("chat-bridge.png",scale:2)
+    view.setTasks([],animate:false)
+    print("PASS   ChatGPT red and Claude gold pins, independent mixed conversation rows")
+}
 
 let redPin=TaskRow(id:UUID().uuidString,name:"完成弹幕机的交互测试",started:now-382,event:"",eventTime:now-107,finishedAt:now-107)
 let four=[mixedDemo[1],mixedDemo[2],mixedDemo[0],redPin]

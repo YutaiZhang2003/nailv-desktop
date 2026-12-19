@@ -299,6 +299,7 @@ final class Board: NSView, NSViewToolTipOwner {
             return delay == 0 ? "收起本次提醒" : "\(delay) 分钟后再提醒一次"
         case .task(let id):
             guard let t = tasks.first(where:{$0.key == id}) else { return "" }
+            if t.source == .gpt {return name(for:t)+"\n切换到 ChatGPT 窗口"}
             return name(for:t) + "\n在 " + t.source.rawValue + " 中打开会话"
         case .pinPrevious: return "上一页置顶任务"
         case .pinNext: return "下一页置顶任务"
@@ -510,10 +511,10 @@ final class Board: NSView, NSViewToolTipOwner {
     // Pair a visible name with color. The same badge stays on the card
     // before and after a task moves to the Super Chat section.
     private func sourceBadge(_ source:TaskSource,x:CGFloat,y:CGFloat,pin:Bool=false,gray:CGFloat=0)->CGFloat {
-        let width:CGFloat = source == .codex ? 49 : source == .cowork ? 62 : 82
+        let width:CGFloat = source == .codex ? 49 : source == .cowork ? 62 : source == .chat ? 54 : source == .gpt ? 66 : 82
         let r=rect(x,y,width,18)
-        let bg=color(pin ? (source == .codex ? 0xffcfce:0xffe688) : (source == .codex ? 0xf4e6ce:0xc8eaba))
-        let fg=color(pin ? (source == .codex ? 0x8d2030:0x684007) : (source == .codex ? 0x654229:0x285631))
+        let bg=color(pin ? (source.isOpenAI ? 0xffcfce:0xffe688) : (source.isOpenAI ? 0xf4e6ce:0xc8eaba))
+        let fg=color(pin ? (source.isOpenAI ? 0x8d2030:0x684007) : (source.isOpenAI ? 0x654229:0x285631))
         fill(roundPath(r,7),bg.blended(withFraction:gray,of:color(0xd7d7d7)) ?? bg)
         label(source.shortName,r,11.2,.bold,fg.blended(withFraction:gray,of:color(0x545454)) ?? fg,align:.center,rounded:true)
         return r.maxX
@@ -521,7 +522,7 @@ final class Board: NSView, NSViewToolTipOwner {
     private func drawSuperChat(_ task:TaskRow, _ r:NSRect, slot:Int, gray:CGFloat) {
         // Color is a property of the source, independent of completion
         // time, page, display slot and other cards disappearing.
-        let golden = task.source != .codex
+        let golden = !task.source.isOpenAI
         let hot = gray == 0 && hovered == .task(task.key)
         let down = gray == 0 && pressed == .task(task.key)
         func tint(_ base:Int, _ muted:Int) -> NSColor {
@@ -593,7 +594,7 @@ final class Board: NSView, NSViewToolTipOwner {
     private func drawRow(_ task: TaskRow, _ r: NSRect) {
         let a = task.activity(now)
         let highlight = hovered == .task(task.key), down = pressed == .task(task.key)
-        let claude=task.source != .codex
+        let claude = !task.source.isOpenAI
         let ink = color(claude ? 0x275736 : [0x506821,0x296654,0x934e29][a.theme])
         let base = color(claude ? 0xc3e6b4 : [0xe6efc7,0xd8eee1,0xffe5c7][a.theme])
         let path = balloon(r)

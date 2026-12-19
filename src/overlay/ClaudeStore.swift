@@ -227,11 +227,36 @@ struct FeedSnapshot {
     var rows:[TaskRow] = []
     var codexIssue:String?
     var claudeIssue:String?
+    static func ordered(_ l:TaskRow,_ r:TaskRow) -> Bool {
+        if l.finished != r.finished {return !l.finished}
+        if l.finishedAt != r.finishedAt {return (l.finishedAt ?? 0) > (r.finishedAt ?? 0)}
+        if l.started != r.started {return l.started < r.started}
+        return l.key < r.key
+    }
+    // Local records have the canonical start, completion ID and tool status.
+    // One turn must keep a single identity if the window and disk both see it.
+    func withWindows(_ extra:[TaskRow], now:Int64, retention:Retention) -> FeedSnapshot {
+        var result = self
+        if extra.contains(where:{!$0.source.isOpenAI}) { result.claudeIssue=nil }
+
+        var merged=Dictionary(uniqueKeysWithValues:rows.map{($0.key,$0)})
+        for item in extra {
+            if item.source == .gpt && rows.contains(where:{$0.source == .codex &&
+                ($0.id==item.id || (!item.name.isEmpty && $0.name==item.name && !$0.finished))}) {continue}
+            if let disk=merged[item.key] {
+                if disk.finished && disk.eventTime >= item.started {continue}
+                if !disk.finished && (!item.finished || disk.eventTime > item.eventTime) {continue}
+            }
+            merged[item.key]=item
+        }
+        result.rows=merged.values.filter{ !$0.finished || $0.secondsRemaining(now,retention:retention)>0 }.sorted(by:Self.ordered)
+        return result
+    }
     var issue:String? {
         if !rows.isEmpty {return nil}
         if codexIssue != nil && claudeIssue != nil {return "同步重试中"}
         if codexIssue != nil {return "Codex 不可用"}
-        if claudeIssue != nil {return "Cowork 不可用"}
+        if claudeIssue != nil {return "Claude 不可用"}
         return nil
     }
 }
@@ -256,14 +281,9 @@ final class TaskFeed {
     }
     func read(filter:SourceFilter,retention:Retention,now:Int64=Int64(Date().timeIntervalSince1970)) -> FeedSnapshot {
         let codex=self.codex,claude=self.claude
-        if filter != .cowork {a.update{try codex.read(now:now,retention:retention)}} else {a=Slot()}
+        if filter != .claude {a.update{try codex.read(now:now,retention:retention)}} else {a=Slot()}
         if filter != .codex {b.update{try claude.read(now:now,retention:retention)}} else {b=Slot()}
-        let rows=(a.rows+b.rows).filter{!$0.finished || $0.secondsRemaining(now,retention:retention)>0}.sorted {
-            if $0.finished != $1.finished {return !$0.finished}
-            if $0.finishedAt != $1.finishedAt {return ($0.finishedAt ?? 0)>($1.finishedAt ?? 0)}
-            if $0.started != $1.started {return $0.started<$1.started}
-            return $0.key<$1.key
-        }
+        let rows=(a.rows+b.rows).filter{!$0.finished || $0.secondsRemaining(now,retention:retention)>0}.sorted(by:FeedSnapshot.ordered)
         return FeedSnapshot(rows:rows,codexIssue:a.issue,claudeIssue:b.issue)
     }
 }

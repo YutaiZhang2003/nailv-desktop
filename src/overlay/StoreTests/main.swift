@@ -152,14 +152,14 @@ log(trace,"assistant",-55,["message":["stop_reason":"tool_use","content":[["type
 for name in ["cse_examplecloudsession","chat_"+uid(5),"local_invalid","local_"+uid(4)] {
     save(["sessionId":"local_"+uid(8),"isRunning":true,"lastActivityAt":now*1000],coworkFolder.appendingPathComponent(name+".json"))
 }
-assert(read(.cowork).isEmpty && read().map(\.source)==[.codex])
+assert(read(.claude).isEmpty && read().map(\.source)==[.codex])
 for origin in ["{\"custom\":\"chatgpt\"}","{\"custom\":\"atlas\"}","other"] {
     run("UPDATE threads SET source='\(origin)' WHERE id='\(coworkID)'")
     assert(read().isEmpty)
 }
 run("UPDATE threads SET source='cli' WHERE id='\(coworkID)'")
 assert(read(.codex).map(\.source)==[.codex])
-assert(SourceFilter(rawValue:2) == .cowork)
+assert(SourceFilter(rawValue:2) == .claude)
 print("PASS   only local Codex and Cowork, ignore Code, standalone logs, chats, cloud and malformed records")
 var cm:[String:Any]=["sessionId":"local_"+coworkID,"title":"  日程整理\n 测试  ","createdAt":(now-600)*1000]
 save(cm,cowMeta)
@@ -172,41 +172,41 @@ assert(both[0].name=="日程整理 测试" && both[0].activity(now).label=="等�
 assert(both[0].url?.absoluteString=="claude://claude.ai/cowork/local_"+coworkID)
 assert(TaskSource.cowork.url("../wrong")==nil && TaskSource.cowork.url(codeID+"?x=1")==nil)
 assert(read(.codex).map(\.source)==[.codex])
-assert(read(.cowork).map(\.source)==[.cowork])
+assert(read(.claude).map(\.source)==[.cowork])
 log(audit,"assistant",-31,["message":["stop_reason":"end_turn"]])
 log(audit,"result",-30,["isSidechain":true,"subtype":"success"])
-assert(read(.cowork).allSatisfy{!$0.finished})
+assert(read(.claude).allSatisfy{!$0.finished})
 log(audit,"result",-23,["subtype":"success","is_error":false,"duration_ms":26000])
 let done=read()
 assert(done.map(\.source)==[.codex,.cowork] && done.allSatisfy(\.finished))
 assert(done[1].finishedAt==now-23 && done[1].started==now-49 && done[1].elapsed(now)=="00:26")
-assert(read(.cowork,.off).isEmpty && read(.cowork,.one,at:48).isEmpty)
+assert(read(.claude,.off).isEmpty && read(.claude,.one,at:48).isEmpty)
 let completedPin=done[1].completionID!
 receipts.mark(done[1])
 assert(receipts.contains(completedPin) && !receipts.contains(done[0].completionID!))
 let savedData=try Data(contentsOf:audit)
-assert(read(.cowork).count==1 && (try! Data(contentsOf:audit))==savedData)
+assert(read(.claude).count==1 && (try! Data(contentsOf:audit))==savedData)
 print("PASS   Cowork timing, sort, filters, routing, deduplication, retention, read-only")
 log(audit,"user",-8)
 log(audit,"assistant",-7,["message":["content":[["type":"tool_use","name":"Bash"]]]])
-assert(read(.cowork).first?.event=="commandExecution" && !read(.cowork)[0].finished)
+assert(read(.claude).first?.event=="commandExecution" && !read(.claude)[0].finished)
 log(audit,"result",-5,["subtype":"success"])
-assert(read(.cowork)[0].completionID != completedPin && read(.cowork)[0].finished)
+assert(read(.claude)[0].completionID != completedPin && read(.claude)[0].finished)
 log(audit,"result",-4,["subtype":"success","is_error":true])
-assert(read(.cowork).isEmpty)
+assert(read(.claude).isEmpty)
 log(audit,"user",-3)
 cm["lastTurnCutShort"]=true
 cm["lastTurnEdgeAt"]=(now-3)*1000
 save(cm,cowMeta)
-assert(read(.cowork).isEmpty)
+assert(read(.claude).isEmpty)
 cm["lastTurnCutShort"]=false
 save(cm,cowMeta)
 log(audit,"user",-2,["message":["content":"[Request interrupted by user]"]])
-assert(read(.cowork).isEmpty)
+assert(read(.claude).isEmpty)
 log(audit,"user",-1)
-assert(read(.cowork).count==1 && read(.cowork,.five,at:1801).isEmpty)
+assert(read(.claude).count==1 && read(.claude,.five,at:1801).isEmpty)
 cm["isArchived"]=true;save(cm,cowMeta)
-assert(read(.cowork).isEmpty)
+assert(read(.claude).isEmpty)
 cm["isArchived"]=false;save(cm,cowMeta)
 let partial=TaskFeed(codex:store,claude:ClaudeStore(desktop:file.appendingPathComponent("missing")))
 for _ in 0..<6 {assert(partial.read(filter:.both,retention:.five,now:now).rows.map(\.source)==[.codex])}
@@ -216,23 +216,92 @@ for _ in 0..<6 {assert(noCodex.read(filter:.both,retention:.five,now:now).rows.m
 print("PASS   resume, incomplete turns, interruption, failure, inactive expiry, archive, unavailable providers")
 // A long event, a split write, a replacement and another turn must never
 // re-announce the previous pin. No real provider files are touched.
-let previous=read(.cowork)
+let previous=read(.claude)
 assert(previous.count==1 && !previous[0].finished)
 let big=String(repeating:"X",count:1024*1024+4096)
 log(audit,"assistant",0,["message":["content":[["type":"text","text":big]]]])
-assert(read(.cowork).first?.started == previous.first?.started)
+assert(read(.claude).first?.started == previous.first?.started)
 let partialRecord=json(["type":"result","subtype":"success","is_error":false,
                         "_audit_timestamp":time.string(from:Date(timeIntervalSince1970:Double(now)))])
 let handle=try FileHandle(forWritingTo:audit)
 try handle.seekToEnd()
 try handle.write(contentsOf:partialRecord.prefix(32))
-assert(read(.cowork).first?.finished==false)
+assert(read(.claude).first?.finished==false)
 try handle.write(contentsOf:partialRecord.dropFirst(32)+Data([10]))
 try handle.close()
-assert(read(.cowork).first?.finished==true)
+assert(read(.claude).first?.finished==true)
 try Data().write(to:audit,options:.atomic)
 log(audit,"user",0)
-assert(read(.cowork).first?.finished==false)
-let noArchive=read(.cowork)
+assert(read(.claude).first?.finished==false)
+let noArchive=read(.claude)
 assert(noArchive.count==1 && noArchive[0].source == .cowork)
 print("PASS   over 1 MiB, partial audit record, atomic file replacement, new turn")
+
+
+do {
+    func route(_ path:String)->SessionRoute? { SessionRoute(URL(string:"https://claude.ai/"+path)!) }
+    let chat=route("chat/"+codeID+"?source=example")!
+    let cloudID="cse_01AbCd1234567890test9999"
+    let remote=route("cowork/"+cloudID)!
+    let local=route("cowork/local_"+coworkID)!
+    assert(route("code/session_AB12345678901234567890")==nil && route("epitaxy/local_"+codeID)==nil)
+    assert(chat.source == .chat && chat.source.url(chat.id)?.absoluteString=="claude://claude.ai/chat/"+codeID)
+    assert(remote.source == .cowork && remote.source.url(remote.id)?.absoluteString=="claude://claude.ai/cowork/"+cloudID)
+    assert(local.id==coworkID && local.source == .cowork)
+    let gpt=SessionRoute(gpt:URL(string:"app://-/chatgpt/"+codeID)!)!
+    assert(gpt.source == .gpt && gpt.source.isOpenAI && !chat.source.isOpenAI)
+    assert(gpt.source.url(gpt.id)?.absoluteString=="https://chatgpt.com/c/"+codeID)
+    assert(SessionRoute(gpt:URL(string:"https://chatgpt.com/c/"+codeID)!)==gpt)
+    assert(SessionRoute(gpt:URL(string:"app://-/index.html#/c/"+codeID)!)==gpt)
+    assert(SessionRoute(gpt:URL(string:"app://-/local/"+codeID)!)==nil)
+    assert(SessionRoute(gpt:URL(string:"https://chatgpt.com.evil.example/c/"+codeID)!)==nil)
+    assert(SessionRoute.gptComposer("Ask anything…") && SessionRoute.gptComposer("询问任何问题"))
+    assert(!SessionRoute.gptComposer("Ask Codex") && !SessionRoute.mayBeChatShell(URL(string:"app://-/threads/"+codeID)!))
+    assert(SessionWindowSample.status("Stop streaming",button:true) == .running)
+    assert(SessionWindowSample.status("停止生成 (Esc)",button:true) == .running)
+    for part in ["new","chat/not-real","cowork/session_01","chat/"+codeID+"/foo","chat/"+cloudID,"project/"+codeID,"cowork/"+cloudID+"%2Ffoo","cowork/local_"+cloudID] {
+        assert(route(part)==nil)
+    }
+    assert(SessionRoute(URL(string:"https://claude.ai.example.org/chat/"+codeID)!)==nil)
+    assert(SessionRoute(URL(string:"https://x@claude.ai/chat/"+codeID)!)==nil)
+    assert(TaskSource.cowork.url(cloudID+"?x=1")==nil && TaskSource.codex.url(cloudID)==nil)
+    assert(SessionWindowSample.status("停止响应",button:true) == .running)
+    assert(SessionWindowSample.status("Stop response",button:true) == .running)
+    assert(SessionWindowSample.status("Claude 已完成回复。",button:false) == .complete)
+    assert(SessionWindowSample.status("Claude has finished responding.",button:false) == .complete)
+    assert(SessionWindowSample.status("停止响应",button:false) == .unknown)
+    func sample(_ route:SessionRoute,_ phase:SessionWindowSample.Phase)->SessionWindowSample {
+        SessionWindowSample(route:route,title:" 测试窗口  — Claude",phase:phase)
+    }
+    var tracker=SessionWindowTracker()
+    func run(_ t:Double,_ states:[SessionWindowSample],_ keep:Retention = .five)->[TaskRow] {
+        tracker.ingest(states,now:Double(now)+t,retention:keep)
+    }
+    assert(run(0,[sample(chat,.complete),sample(remote,.ready)]).isEmpty)
+    let active=run(1,[sample(chat,.running),sample(remote,.running),sample(local,.running)])
+    assert(active.count==3 && active.allSatisfy{!$0.finished && $0.name=="测试窗口"})
+    let diskRows=FeedSnapshot(rows:both).withWindows(active,now:now+1,retention:.five).rows
+    assert(diskRows.count==4 && diskRows.first{$0.source == .cowork && $0.id==coworkID}?.event=="input")
+    assert(run(2,[sample(chat,.ready),sample(remote,.waiting)]).first{$0.source == .chat}?.finished==false)
+    assert(run(2.5,[sample(chat,.running)]).count==3)
+    let over=run(3,[sample(chat,.complete),sample(remote,.cancelled)])
+    assert(over.count==2 && over.last?.source == .chat && over.last?.finished==true)
+    assert(run(4,[sample(chat,.complete),sample(local,.ready)]).last?.completionID==over.last?.completionID)
+    assert(run(5.5,[sample(local,.ready)]).allSatisfy(\.finished))
+    assert(run(6,[sample(chat,.running)]).first?.started == now+6)
+    assert(run(7,[sample(chat,.complete)]).first?.completionID != over.last?.completionID)
+    assert(run(8,[]).count==2)
+    assert(run(308,[]).isEmpty)
+    assert(run(309,[sample(chat,.running)]).count==1)
+    assert(run(310,[sample(chat,.complete)],.off).isEmpty)
+    assert(run(311,[sample(chat,.running)]).count==1 && run(406,[]).isEmpty)
+    print("PASS   Claude chat + Cowork without Code, links, focus, cancellation, debounce, history, merge, expiry and new turns")
+    let pair=run(407,[sample(gpt,.running),sample(chat,.running)])
+    assert(pair.count==2 && pair[0].key != pair[1].key)
+    assert(run(408,[sample(gpt,.complete)]).last?.source == .gpt)
+    assert(run(409,[sample(chat,.complete)]).allSatisfy(\.finished))
+    let codex=TaskRow(id:codeID,name:"本地任务",started:now-2,event:"",eventTime:now)
+    let merged=FeedSnapshot(rows:[codex]).withWindows(pair,now:now+407,retention:.five)
+    assert(merged.rows.map(\.source) == [.codex,.chat])
+    print("PASS   ordinary ChatGPT + Claude conversation, source grouping and Codex deduplication")
+}

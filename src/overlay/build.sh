@@ -6,11 +6,11 @@ if [[ "$(swiftc -version)" == *"Swift version 6.1."* && -d /Library/Developer/Co
     sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX15.5.sdk
 fi
 compiler=(swiftc -sdk "$sdk" -module-cache-path "$PWD/cache" -target arm64-apple-macosx13.0 -swift-version 5)
-src=(Schedule.swift Board.swift Drawing.swift TaskStore.swift ClaudeStore.swift Launcher.swift)
+src=(Schedule.swift Board.swift Drawing.swift TaskStore.swift ClaudeStore.swift SessionWindows.swift DesktopStatus.swift ChatAccess.swift AccessGuide.swift Launcher.swift)
 wechat=(WeixinAPI.swift WeixinPanel.swift WeixinAssistant.swift WeixinBot.swift)
 case "$1" in
     test)
-        "${compiler[@]}" TaskStore.swift ClaudeStore.swift StoreTests/main.swift -o teststore
+        "${compiler[@]}" TaskStore.swift ClaudeStore.swift SessionWindows.swift StoreTests/main.swift -o teststore
         ./teststore
         "${compiler[@]}" "${src[@]}" Tests/main.swift -o visualcheck
         ./visualcheck

@@ -50,7 +50,8 @@ for scale in [1,2] {
         color(0x56824b,CGFloat(x-268)/50).setFill()
         NSBezierPath(ovalIn:NSRect(x:x-2,y:188,width:4,height:4)).fill()
     }
-    label("复制完成后，推出磁盘映像，从「应用程序」打开即可。",34,13,.medium,0x56634a)
+    label("从「应用程序」启动后，可勾选 ChatGPT 或 Claude，点「申请权限」。",51,14,.semibold,0x365636)
+    label("只用桌宠和本地任务可跳过。稍后可从「… → 聊天窗口权限」设置。",26,12.5,.medium,0x56634a)
     NSGraphicsContext.restoreGraphicsState()
     let url=URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent(scale==1 ? "install.png":"install@2x.png")
     try pic.representation(using:.png,properties:[:])!.write(to:url)

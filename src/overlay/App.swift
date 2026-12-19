@@ -7,6 +7,9 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var preview: (activity:Activity, until:Date)?
     private var reminderOnly = false
     private let store = TaskFeed()
+    private let windows = DesktopStatus(.chat)
+    private let chatGPT = DesktopStatus(.gpt)
+    private var disk = FeedSnapshot()
     private let queue = DispatchQueue(label:"nailv.overlay.read",qos:.utility)
     private var loading = false
     private var initialized = false
@@ -86,6 +89,14 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         resize()
         board.rebuildTargets()
         updateUI()
+        windows.onChange = { [weak self] in self?.renderTasks() }
+        chatGPT.onChange = { [weak self] in self?.renderTasks() }
+        windows.start()
+        chatGPT.start()
+        DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in
+            guard let self else {return}
+            ChatAccess.present([self.chatGPT,self.windows],firstLaunch:true)
+        }
         sample()
         refresher = Timer.scheduledTimer(withTimeInterval:1.6,repeats:true) { [weak self] _ in self?.sample() }
         refresher?.tolerance = 0.18
@@ -218,6 +229,19 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func receive(_ result:FeedSnapshot,readWith keep:Retention,mode:SourceFilter) {
         loading = false
         guard keep == retention && mode == filter else { sample(); return }
+        disk=result
+        renderTasks()
+    }
+    private func renderTasks() {
+        var result=disk
+        let extra=(windows.enabled ? windows.rows:[]) + (chatGPT.enabled ? chatGPT.rows:[])
+        result=disk.withWindows(extra,now:Int64(Date().timeIntervalSince1970),retention:retention)
+        if windows.status == .online {result.claudeIssue=nil}
+        if chatGPT.status == .online && result.codexIssue == StoreError.missing.description {
+            result.codexIssue=nil
+        }
+        if filter == .codex {result.rows.removeAll{!$0.source.isOpenAI};result.claudeIssue=nil}
+        if filter == .claude {result.rows.removeAll{$0.source.isOpenAI};result.codexIssue=nil}
         codexIssue=result.codexIssue
         claudeIssue=result.claudeIssue
         errorMessage=result.issue
@@ -258,8 +282,8 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if shouldShow { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
         }
         let tip = board.status
-        let cx=board.tasks.filter{$0.source == .codex && !$0.finished}.count
-        let split=filter == .both ? "\nCodex 运行中 \(cx) · Cowork 运行中 \(running-cx)" : "\n" + filter.label
+        let cx=board.tasks.filter{$0.source.isOpenAI && !$0.finished}.count
+        let split=filter == .both ? "\nGPT 运行中 \(cx) · Claude 运行中 \(running-cx)" : "\n" + filter.label
         item.button?.toolTip = "花店弹幕机 · " + tip + split + (board.notice.map { "\n奶绿提醒 · " + $0.activity.spec.title } ?? "")
         let mark = board.notice == nil ? "bubble.left.and.bubble.right.fill" : "bell.badge.fill"
         if item.button?.image?.accessibilityDescription != mark {
@@ -293,9 +317,9 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     private func addSourceStatus(_ source:TaskSource, issue:String?) {
         let codex=source == .codex
-        let app=source.appName
-        let enabled=codex ? filter != .cowork : filter != .codex
-        let rows=board.tasks.filter{($0.source == .codex)==codex}
+        let app=codex ? "Codex" : (source == .gpt ? "ChatGPT" : windows.enabled ? "Claude 与 Cowork" : "Claude Cowork")
+        let enabled=source.isOpenAI ? filter != .claude : filter != .codex
+        let rows=board.tasks.filter{source.isOpenAI ? $0.source==source : !$0.source.isOpenAI}
         let active=rows.filter{!$0.finished}.count, done=rows.count-active
         let running=NSRunningApplication.runningApplications(withBundleIdentifier:source.bundleID).contains{$0.isFinishedLaunching}
         let info:String
@@ -304,14 +328,17 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         else if !initialized { info="连接中" }
         else if !rows.isEmpty {
             info=[active>0 ? "\(active) 个进行中" : nil,done>0 ? "\(done) 个已完成" : nil].compactMap{$0}.joined(separator:" · ")
-        } else if !codex { info="本地暂无任务" }
-        else {info=running ? "已就绪 · 空闲" : "空闲 · 应用未启动"}
+        } else if source == .gpt {
+            info=chatGPT.status == .online ? "已连接 · 空闲" : chatGPT.status.rawValue
+        } else if !codex {
+            info=windows.enabled ? (windows.status == .online ? "已连接 · 空闲" : windows.status.rawValue) : "本地暂无任务"
+        } else {info=running ? "已就绪 · 空闲" : "空闲 · 应用未启动"}
         let e=add(app+" · "+info,#selector(showApplication(_:)))
-        e.tag=codex ? 0 : 1
+        e.tag=source.isOpenAI ? 0 : 1
         let symbol = enabled && issue != nil ? "exclamationmark.triangle" :
             !enabled ? "minus.circle" : active>0 ? "waveform" : running ? "checkmark.circle" : "moon"
         e.image=NSImage(systemSymbolName:symbol,accessibilityDescription:info)
-        e.toolTip=codex ? "打开 Codex" : "打开 Claude。仅显示保存在此 Mac 上的 Cowork 任务，云端会话不会出现。"
+        e.toolTip=source.isOpenAI ? "打开 ChatGPT 客户端" : "打开 Claude。可在任务来源中启用普通聊天和云端会话。"
     }
     private func checkSchedule(now:Date = Date()) {
         schedule.refreshTimeZone(now:now)
@@ -442,7 +469,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         checkSchedule()
     }
     @objc private func showApplication(_ sender:NSMenuItem) {
-        let source:TaskSource=sender.tag == 0 ? .codex : .cowork
+        let source:TaskSource=sender.tag == 0 ? .codex : .chat
         let ws=NSWorkspace.shared
         guard let url=ws.urlForApplication(withBundleIdentifier:source.bundleID),
               Bundle(url:url)?.bundleIdentifier==source.bundleID else {NSSound.beep();return}
@@ -489,7 +516,12 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         addSchedule()
         weixin.addMenu(to:menu)
         addSourceStatus(.codex,issue:codexIssue)
-        addSourceStatus(.cowork,issue:claudeIssue)
+        if chatGPT.enabled {addSourceStatus(.gpt,issue:nil)}
+        addSourceStatus(.chat,issue:windows.enabled ? nil : claudeIssue)
+        _ = add("聊天窗口权限…",#selector(authorizeWindows))
+        if ChatAccess.scoped && (windows.enabled || chatGPT.enabled) {
+            _ = add("打开「"+ChatAccess.menuName+"」…",#selector(openPrivacySettings))
+        }
         menuTasks = board.pinned + board.regular
         if !menuTasks.isEmpty { menu.addItem(.separator()) }
         for (i,t) in menuTasks.enumerated() {
@@ -507,6 +539,17 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
             entry.target=self
             entry.tag=mode.rawValue
             entry.state=mode == filter ? .on : .off
+            sources.addItem(entry)
+        }
+        sources.addItem(.separator())
+        for monitor in [chatGPT,windows] {
+            let name=monitor.provider.appName
+            let state=ChatAccess.scoped ? (monitor.enabled && monitor.status == .off ? "来源已过滤" : monitor.status.rawValue) : "需 macOS 27.3"
+            let entry=NSMenuItem(title:name+" 窗口状态 · "+state,action:#selector(toggleWindows(_:)),keyEquivalent:"")
+            entry.state=monitor.enabled ? .on : .off
+            entry.tag=monitor.provider == .gpt ? 1 : 0
+            entry.target=self
+            entry.toolTip="仅在本机读取 "+name+" 窗口的会话标题、链接和运行状态。关闭后只跟踪任务文件。"
             sources.addItem(entry)
         }
         add("任务来源").submenu=sources
@@ -545,9 +588,25 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let mode=SourceFilter(rawValue:sender.tag),mode != filter else {return}
         prefs.set(mode.rawValue,forKey:"taskSources")
         board.filter=mode
+        windows.refresh()
+        chatGPT.refresh()
         board.needsDisplay=true
         sample()
     }
+    @objc private func toggleWindows(_ item:NSMenuItem) {
+        let selected=item.tag == 1 ? chatGPT : windows
+        if selected.enabled {
+            selected.setEnabled(false)
+        } else {
+            ChatAccess.present([chatGPT,windows],suggested:selected.provider)
+        }
+        renderTasks()
+    }
+    @objc private func authorizeWindows() {
+        ChatAccess.present([chatGPT,windows])
+        renderTasks()
+    }
+    @objc private func openPrivacySettings() {ChatAccess.openSettings()}
     @objc private func toggleVisibility() {
         if reminderOnly {
             reminderOnly = false

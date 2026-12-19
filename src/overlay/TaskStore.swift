@@ -4,27 +4,41 @@ import CryptoKit
 
 enum TaskSource: String {
     case codex = "Codex"
+    case gpt = "ChatGPT"
     case cowork = "Claude Cowork"
-    var bundleID:String { self == .codex ? "com.openai.codex" : "com.anthropic.claudefordesktop" }
-    var appName:String { rawValue }
+    case chat = "Claude"
+    var isOpenAI:Bool { self == .codex || self == .gpt }
+    var bundleID:String { isOpenAI ? "com.openai.codex" : "com.anthropic.claudefordesktop" }
+    var appName:String { isOpenAI ? "ChatGPT" : "Claude" }
     var shortName:String { self == .cowork ? "Cowork" : rawValue }
     func url(_ id:String) -> URL? {
+        if self == .cowork && Self.cloudID(id) {
+            return URL(string:"claude://claude.ai/cowork/" + id)
+        }
         guard let uuid = UUID(uuidString:id), uuid.uuidString.lowercased() == id.lowercased() else { return nil }
         let key = uuid.uuidString.lowercased()
-        // Only validated local session IDs may be passed to a client.
+        // Use a validated local session ID. The UUID of the underlying
+        // Claude Code transcript is different from the desktop route.
         switch self {
         case .codex: return URL(string:"codex://threads/" + key)
+        case .gpt: return URL(string:"https://chatgpt.com/c/" + key)
         case .cowork: return URL(string:"claude://claude.ai/cowork/local_" + key)
+        case .chat: return URL(string:"claude://claude.ai/chat/" + key)
         }
+    }
+    static func cloudID(_ id:String) -> Bool {
+        guard id.hasPrefix("cse_") || id.hasPrefix("session_") else { return false }
+        let suffix = id.drop(while:{$0 != "_"}).dropFirst()
+        return (12...80).contains(suffix.count) && suffix.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
     }
 }
 enum SourceFilter:Int, CaseIterable {
-    case both = 0, codex = 1, cowork = 2
+    case both, codex, claude
     var label:String {
         switch self {
-        case .both: return "Codex 和 Cowork"
-        case .codex: return "仅 Codex"
-        case .cowork: return "仅 Cowork"
+        case .both: return "Codex、ChatGPT、Claude 与 Cowork"
+        case .codex: return "仅 Codex 和 ChatGPT"
+        case .claude: return "仅 Claude 与 Cowork"
         }
     }
 }
