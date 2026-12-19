@@ -226,7 +226,9 @@ final class ClaudeStore {
 struct FeedSnapshot {
     var rows:[TaskRow] = []
     var codexIssue:String?
-    var claudeIssue:String?
+    // Only describes the on-disk Cowork folder. Claude window health is
+    // reported independently by DesktopStatus, even when no tasks are visible.
+    var localCoworkIssue:String?
     static func ordered(_ l:TaskRow,_ r:TaskRow) -> Bool {
         if l.finished != r.finished {return !l.finished}
         if l.finishedAt != r.finishedAt {return (l.finishedAt ?? 0) > (r.finishedAt ?? 0)}
@@ -237,8 +239,6 @@ struct FeedSnapshot {
     // One turn must keep a single identity if the window and disk both see it.
     func withWindows(_ extra:[TaskRow], now:Int64, retention:Retention) -> FeedSnapshot {
         var result = self
-        if extra.contains(where:{!$0.source.isOpenAI}) { result.claudeIssue=nil }
-
         var merged=Dictionary(uniqueKeysWithValues:rows.map{($0.key,$0)})
         for item in extra {
             if item.source == .gpt && rows.contains(where:{$0.source == .codex &&
@@ -253,11 +253,8 @@ struct FeedSnapshot {
         return result
     }
     var issue:String? {
-        if !rows.isEmpty {return nil}
-        if codexIssue != nil && claudeIssue != nil {return "同步重试中"}
-        if codexIssue != nil {return "Codex 不可用"}
-        if claudeIssue != nil {return "Claude 不可用"}
-        return nil
+        // A local Cowork diagnostic belongs in the source menu only.
+        rows.isEmpty && codexIssue != nil ? "Codex 不可用" : nil
     }
 }
 final class TaskFeed {
@@ -284,6 +281,6 @@ final class TaskFeed {
         if filter != .claude {a.update{try codex.read(now:now,retention:retention)}} else {a=Slot()}
         if filter != .codex {b.update{try claude.read(now:now,retention:retention)}} else {b=Slot()}
         let rows=(a.rows+b.rows).filter{!$0.finished || $0.secondsRemaining(now,retention:retention)>0}.sorted(by:FeedSnapshot.ordered)
-        return FeedSnapshot(rows:rows,codexIssue:a.issue,claudeIssue:b.issue)
+        return FeedSnapshot(rows:rows,codexIssue:a.issue,localCoworkIssue:b.issue)
     }
 }

@@ -1,4 +1,4 @@
-明前奶绿桌宠 × 花店弹幕机   ·   macOS 公开版 1.5.0
+明前奶绿桌宠 × 花店弹幕机   ·   macOS 公开版 1.5.1
 https://github.com/YutaiZhang2003/nailv-desktop
 
 先打开奶绿
@@ -30,6 +30,7 @@ Apple 说明 https://support.apple.com/en-us/149699
 
 • Codex 和 ChatGPT 使用米白色气泡、红色完成卡。Claude 和 Cowork 使用浅绿色气泡、黄色完成卡。「… → 任务来源」可以按客户端筛选。
 • 本地模式读取 ~/.codex 下的状态与历史库，以及 Claude 的 local-agent-mode-sessions 下的 Cowork 记录和 audit.jsonl 事件日志。无需另配 API Key。
+• 本地 Cowork 记录缺失或暂时无法读取时，弹幕机会自动重试。启用 Claude 窗口时，可在「… → 任务来源」查看本地读取提示。仅使用本地模式时，请查看「…」里的「本地 Cowork」。读取恢复后提示自动清除。
 • 开启聊天窗口后，还可识别普通聊天和 Claude 桌面端可见的云端会话。窗口关闭、切换过快或回复过短时可能漏报。不检测浏览器或 Claude Code。
 • 完成后默认置顶 5 分钟。点卡片可返回对应客户端，系统接受跳转后卡片变灰淡出。普通 ChatGPT 对话优先唤起当前窗口，无法保证定位到原会话。「完成后保留」可改为 1、5、15、30 分钟或立即移除。分享屏幕前可打开「隐藏会话标题」。
 

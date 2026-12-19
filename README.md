@@ -2,7 +2,7 @@
 
 奶绿在桌面陪你工作。花店弹幕机把 Codex、ChatGPT、Claude 和 Cowork 放在同一块任务栏里，完成后会变成可点击的置顶 Super Chat。
 
-**[下载 Mac 版 v1.5.0 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.0/nailv-desktop-v1.5.0-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.0/nailv-desktop-v1.5.0-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.5.0)　·　[离线说明](Mac/使用说明.txt)
+**[下载 Mac 版 v1.5.1 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.5.1)　·　[离线说明](Mac/使用说明.txt)
 
 **只用桌宠、日程和本地任务，可直接跳过授权。** 想看普通聊天或云端 Cowork，请在首次启动时按[聊天窗口授权指南](#聊天窗口授权)操作。
 
@@ -60,7 +60,7 @@
 - **Codex 和 ChatGPT** 使用米白气泡、红色完成卡。**Claude 和 Cowork** 使用浅绿气泡、黄色完成卡。
 - 成功完成的任务默认置顶 **5 分钟**。可在「完成后保留」中改为 1、5、15、30 分钟或立即移除。点击卡片会请求打开会话，系统接受跳转后卡片变灰淡出，下面的任务向上补位。普通 ChatGPT 聊天优先唤起当前客户端窗口，可能无法直接定位到原会话。
 - 拖动标题栏可移动窗口，滚动任务区可翻页。分享屏幕前可勾选「隐藏会话标题」。
-- 找不到任务时，在「…」中查看对应来源的状态。确认本机有新任务后可点「立即刷新」。「本地暂无任务」只表示没有可显示的本机记录。
+- 找不到任务时，在「…」中查看对应来源的状态，或点「立即刷新」。本地 Cowork 记录缺失或无法读取时，弹幕机会自动重试，Claude 窗口仍独立检测。启用窗口时，本地提示在「… → 任务来源」中。仅用本地模式时，查看「…」里的「本地 Cowork」。
 
 [新版 Claude 的聊天和 Cowork 可能共用会话](https://support.claude.com/en/articles/16761823-claude-cowork-and-chat-are-one-claude)，这时卡片可能统一标为 Claude。云端任务需在已授权的桌面端窗口中可见。回复过短、切换页面或关闭窗口可能漏报。不检测浏览器或 Claude Code。
 
@@ -101,10 +101,10 @@
 
 ## 校验与更新
 
-下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.0/nailv-desktop-v1.5.0-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.0/nailv-desktop-v1.5.0-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.0/nailv-desktop-v1.5.0-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
+下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
 
 ```sh
-shasum -a 256 -c nailv-desktop-v1.5.0-macOS-arm64.dmg.sha256
+shasum -a 256 -c nailv-desktop-v1.5.1-macOS-arm64.dmg.sha256
 ```
 
 更新前请从叶子和双气泡菜单分别退出，再替换应用。卸载前如有绑定请先断开微信。窗口丢失时，重新打开组合应用，或者使用「回到屏幕右下角」和「移到奶绿旁边」。
@@ -115,8 +115,8 @@ shasum -a 256 -c nailv-desktop-v1.5.0-macOS-arm64.dmg.sha256
 | --- | --- |
 | [Mac](Mac) | 可直接运行的应用与中文使用说明 |
 | [src/pet](src/pet) | 桌宠 2.2.4，Objective-C++、Metal、动作与交互测试 |
-| [src/overlay](src/overlay) | 弹幕机 1.10.0，Swift、AppKit、SQLite、日程和微信接口 |
-| [src/launcher](src/launcher) | 组合启动器 1.5.0，依次打开两个组件并避免重复启动 |
+| [src/overlay](src/overlay) | 弹幕机 1.10.1，Swift、AppKit、SQLite、日程和微信接口 |
+| [src/launcher](src/launcher) | 组合启动器 1.5.1，依次打开两个组件并避免重复启动 |
 
 仅重新编译才需要安装带 Swift 编译器和 macOS SDK 的 Xcode 命令行工具。在 Apple 芯片 Mac 上保留完整仓库，从根目录运行以下命令。
 

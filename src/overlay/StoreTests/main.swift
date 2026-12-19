@@ -214,6 +214,49 @@ log(audit,"user",-1)
 let noCodex=TaskFeed(codex:TaskStore(home:desktop),claude:claude)
 for _ in 0..<6 {assert(noCodex.read(filter:.both,retention:.five,now:now).rows.map(\.source)==[.cowork])}
 print("PASS   resume, incomplete turns, interruption, failure, inactive expiry, archive, unavailable providers")
+// A missing or unreadable local Cowork store is not a Claude outage.
+// Keep the diagnostic in the source menu while the board follows tasks.
+do {
+    let local=file.appendingPathComponent("temporary-cowork")
+    let sessions=local.appendingPathComponent("local-agent-mode-sessions")
+    let isolated=TaskFeed(codex:store,claude:ClaudeStore(desktop:local))
+    let later=now+3601
+    func sample(_ filter:SourceFilter = .claude) -> FeedSnapshot {
+        isolated.read(filter:filter,retention:.five,now:later)
+    }
+    let first=sample()
+    assert(first.rows.isEmpty && first.issue==nil && first.localCoworkIssue==nil)
+    for mode in [SourceFilter.claude,.both] {
+        for _ in 0..<6 {
+            let absent=sample(mode)
+            assert(absent.rows.isEmpty && absent.issue==nil)
+            assert(absent.localCoworkIssue==StoreError.missing.description)
+        }
+    }
+    let issueOnDisk=sample()
+    let row=TaskRow(id:uid(705),name:"test",started:later,event:"reasoning",eventTime:later,source:.chat)
+    var pinned=row
+    pinned.finishedAt=later+3
+    for item in [row,pinned] {
+        let merged=issueOnDisk.withWindows([item],now:later+4,retention:.five)
+        assert(merged.rows==[item] && merged.issue==nil)
+        assert(merged.localCoworkIssue==issueOnDisk.localCoworkIssue)
+    }
+    assert(issueOnDisk.withWindows([pinned],now:later+305,retention:.five).issue==nil)
+    assert(sample(.codex).localCoworkIssue==nil)
+    try FileManager.default.createDirectory(at:local,withIntermediateDirectories:true)
+    // A regular file in place of the folder deterministically fails enumeration.
+    try Data().write(to:sessions)
+    _=sample()
+    let unreadable=sample()
+    assert(unreadable.localCoworkIssue==StoreError.access.description && unreadable.issue==nil)
+    try FileManager.default.removeItem(at:sessions)
+    try FileManager.default.createDirectory(at:sessions,withIntermediateDirectories:true)
+    let recovered=sample()
+    assert(recovered.rows.isEmpty && recovered.localCoworkIssue==nil && recovered.issue==nil)
+    assert(FeedSnapshot(codexIssue:StoreError.access.description).issue=="Codex 不可用")
+    print("PASS   local Cowork missing, unreadable, recovered, filters, Claude chat active, pinned and expired without a false alert")
+}
 // A long event, a split write, a replacement and another turn must never
 // re-announce the previous pin. No real provider files are touched.
 let previous=read(.claude)

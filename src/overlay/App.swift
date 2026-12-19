@@ -15,7 +15,6 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var initialized = false
     private var filter:SourceFilter {SourceFilter(rawValue:prefs.integer(forKey:"taskSources")) ?? .both}
     private var codexIssue:String?
-    private var claudeIssue:String?
     private var visibility = true
     private var showUntilNextTask = CommandLine.arguments.contains("--show-companions")
     private var idleHidden: Bool { prefs.bool(forKey:"idleHidden") }
@@ -233,17 +232,14 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         renderTasks()
     }
     private func renderTasks() {
-        var result=disk
         let extra=(windows.enabled ? windows.rows:[]) + (chatGPT.enabled ? chatGPT.rows:[])
-        result=disk.withWindows(extra,now:Int64(Date().timeIntervalSince1970),retention:retention)
-        if windows.status == .online {result.claudeIssue=nil}
+        var result=disk.withWindows(extra,now:Int64(Date().timeIntervalSince1970),retention:retention)
         if chatGPT.status == .online && result.codexIssue == StoreError.missing.description {
             result.codexIssue=nil
         }
-        if filter == .codex {result.rows.removeAll{!$0.source.isOpenAI};result.claudeIssue=nil}
+        if filter == .codex {result.rows.removeAll{!$0.source.isOpenAI}}
         if filter == .claude {result.rows.removeAll{$0.source.isOpenAI};result.codexIssue=nil}
         codexIssue=result.codexIssue
-        claudeIssue=result.claudeIssue
         errorMessage=result.issue
         board.now = Int64(Date().timeIntervalSince1970)
         let first = !initialized
@@ -317,7 +313,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     private func addSourceStatus(_ source:TaskSource, issue:String?) {
         let codex=source == .codex
-        let app=codex ? "Codex" : (source == .gpt ? "ChatGPT" : windows.enabled ? "Claude 与 Cowork" : "Claude Cowork")
+        let app=codex ? "Codex" : (source == .gpt ? "ChatGPT" : windows.enabled ? "Claude 与 Cowork" : "本地 Cowork")
         let enabled=source.isOpenAI ? filter != .claude : filter != .codex
         let rows=board.tasks.filter{source.isOpenAI ? $0.source==source : !$0.source.isOpenAI}
         let active=rows.filter{!$0.finished}.count, done=rows.count-active
@@ -331,7 +327,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if source == .gpt {
             info=chatGPT.status == .online ? "已连接 · 空闲" : chatGPT.status.rawValue
         } else if !codex {
-            info=windows.enabled ? (windows.status == .online ? "已连接 · 空闲" : windows.status.rawValue) : "本地暂无任务"
+            info=windows.enabled ? (windows.status == .online ? "已连接 · 空闲" : windows.status.rawValue) : "暂无任务"
         } else {info=running ? "已就绪 · 空闲" : "空闲 · 应用未启动"}
         let e=add(app+" · "+info,#selector(showApplication(_:)))
         e.tag=source.isOpenAI ? 0 : 1
@@ -517,7 +513,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         weixin.addMenu(to:menu)
         addSourceStatus(.codex,issue:codexIssue)
         if chatGPT.enabled {addSourceStatus(.gpt,issue:nil)}
-        addSourceStatus(.chat,issue:windows.enabled ? nil : claudeIssue)
+        addSourceStatus(.chat,issue:windows.enabled ? nil : disk.localCoworkIssue)
         _ = add("聊天窗口权限…",#selector(authorizeWindows))
         if ChatAccess.scoped && (windows.enabled || chatGPT.enabled) {
             _ = add("打开「"+ChatAccess.menuName+"」…",#selector(openPrivacySettings))
@@ -551,6 +547,10 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
             entry.target=self
             entry.toolTip="仅在本机读取 "+name+" 窗口的会话标题、链接和运行状态。关闭后只跟踪任务文件。"
             sources.addItem(entry)
+        }
+        if windows.enabled, filter != .codex, let note=disk.localCoworkIssue {
+            sources.addItem(.separator())
+            sources.addItem(withTitle:"本地 Cowork · "+note,action:nil,keyEquivalent:"")
         }
         add("任务来源").submenu=sources
         _ = add(panel.isVisible ? "隐藏窗口" : "显示窗口", #selector(toggleVisibility))
