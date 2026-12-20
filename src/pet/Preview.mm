@@ -17,6 +17,14 @@ int main(int argc,char**argv){
    bool jump=argc>5&&!strcmp(argv[5],"jump");
    bool daily=argc>5&&!strcmp(argv[5],"daily");
    bool studio=argc>5&&!strcmp(argv[5],"studio");
+   constexpr const char* modes[]={"rain","garden","game","song","fireworks","ring","football","book","reply","polish","echo"};
+   static_assert(sizeof(modes)/sizeof(*modes)==int(Scene::None));
+   Scene single=Scene::None;
+   if(argc>5)for(int k=0;k<int(Scene::None);k++)if(!strcmp(argv[5],modes[k]))single=Scene(k);
+   bool tour=single!=Scene::None||(argc>5&&(!strcmp(argv[5],"scenes")||!strcmp(argv[5],"scenes-alpha")));
+   int stride=argc>6?std::max(1,atoi(argv[6])):1;
+   ScenePlayer scenes;
+   if(tour)scenes.begin(single==Scene::None?Scene::Rain:single,single==Scene::None);
    int sequence=0,startFrame=0;
    ActionPlayer actions;
    HopPlayer hop;
@@ -27,7 +35,7 @@ int main(int argc,char**argv){
    double seconds=0;
    for(int i=0;i<n;i++) @autoreleasepool {
      double t=i/60.;
-     if(!loop&&!jump&&!daily&&!studio){if(i==201)a.wink();if(i==301)a.sway();}
+     if(!loop&&!jump&&!daily&&!studio&&!tour){if(i==201)a.wink();if(i==301)a.sway();}
      if(loop) {a.constant=true;if(i==0)for(int z=0;z<2*sampleCount-1;z++)a.step(1./60,0,0);}
      double gaze=ease(.16,.63,t)-2*ease(1.34,2.,t)+ease(2.72,3.19,t);
      double up=.58*ease(.18,.83,t)-1.06*ease(1.36,2.16,t)+.48*ease(2.68,3.,t);
@@ -41,14 +49,16 @@ int main(int argc,char**argv){
        if(i==636)actions.play(Action::MilkTea);
        if(i==894)actions.play(Action::Wave);
      }
-     a.step(1./60.,(jump||daily)?0:gaze,(jump||daily)?0:up,daily||studio);
+     if(!tour)a.step(1./60.,(jump||daily)?0:gaze,(jump||daily)?0:up,daily||studio);
      if(studio&&actions.active())a.pose=actions.tick(1./60.,a.pose);
      if(daily){
        if(i==startFrame&&sequence<ActionPlayer::count){
          actions.play(Action(sequence));
          startFrame+=clips[sequence++].intervals;
        }
-       a.pose=actions.tick(1./60.,a.pose);
+       if(i==startFrame&&sequence==ActionPlayer::count)scenes.begin(Scene::Polish);
+       if(sequence==ActionPlayer::count&&i==startFrame+int(round(60*durations[int(Scene::Polish)])))scenes.begin(Scene::Echo);
+       a.pose=scenes.active()?scenes.tick(1./60.,a.pose):actions.tick(1./60.,a.pose);
      }
      if(jump&&i==18)hop.start(0,margin,h);
      if(cut){
@@ -56,7 +66,11 @@ int main(int argc,char**argv){
        if(i==1)a.pose={5,1,6.4,.75,-5.12,0,0,0,0,.46,.65,.35,.35,-.25,.48};
        if(i==2)a.pose={-11,-6,-6.35,.3,5.08,-.82,-.33,1,1,0,0,-.5,-.4,.24,-.43};
      }
-     auto cmd=r.render(target,hop.tick(1./60,a.pose),nil,!cut);[cmd waitUntilCompleted];require(!cmd.error,"GPU render failed");seconds+=cmd.GPUEndTime-cmd.GPUStartTime;
+     Pose pose=hop.tick(1./60,a.pose);
+     if(tour)for(int sub=0;sub<stride;sub++){
+       a.step(1./60,0,0,true);pose=scenes.tick(1./60,a.pose);
+     }
+     auto cmd=r.render(target,pose,nil,!cut&&(!tour||single!=Scene::None||!strcmp(argv[5],"scenes")),scenes.frame);[cmd waitUntilCompleted];require(!cmd.error,"GPU render failed");seconds+=cmd.GPUEndTime-cmd.GPUStartTime;
      [target getBytes:bytes.data() bytesPerRow:w*4 fromRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0];
      if(jump){
        if(!i)for(size_t k=0;k<paper.size();k+=4)std::memcpy(paper.data()+k,bytes.data(),4);

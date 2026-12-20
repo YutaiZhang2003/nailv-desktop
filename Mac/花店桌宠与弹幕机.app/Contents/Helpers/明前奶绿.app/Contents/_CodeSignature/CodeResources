@@ -92,6 +92,10 @@
 		<data>
 		3iuBHYVyAjR9mCGVavn7PRlIUW4=
 		</data>
+		<key>Resources/Stage.png</key>
+		<data>
+		f8mnXPoTayXJyc1a3TCsZ37vars=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -247,6 +251,13 @@
 			<key>hash2</key>
 			<data>
 			zOUEYC6ZTWhgEpWQbpk8bzNd9o2tvEJlRU1FwcXCax4=
+			</data>
+		</dict>
+		<key>Resources/Stage.png</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			80Nr6JKxnPBzxk10ti3qnNcaK3M341FPjaq3NmBIYuw=
 			</data>
 		</dict>
 	</dict>

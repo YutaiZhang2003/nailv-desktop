@@ -4,7 +4,7 @@
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 #import <ImageIO/ImageIO.h>
-#include "Motion.hpp"
+#include "Stage.hpp"
 namespace tea {
 const char* shader=R"METAL(
 #include <metal_stdlib>
@@ -14,9 +14,12 @@ struct Fragment { float4 p [[position]]; float2 st; float a; };
 vertex Fragment shape(uint i [[vertex_id]],const device Point *points [[buffer(0)]]) {
   Point v=points[i]; return {float4(v.x*3.5f,-2.0f*v.y,0,1),float2(v.u,v.v),v.alpha};
 }
-fragment float4 colorize(Fragment in [[stage_in]],texture2d<float> atlas [[texture(0)]]) {
+fragment float4 colorize(Fragment in [[stage_in]],texture2d<float> atlas [[texture(0)]], constant float &stone [[buffer(0)]]) {
   constexpr sampler s(coord::normalized, address::clamp_to_edge, mag_filter::linear,min_filter::linear,mip_filter::linear,max_anisotropy(4));
-  return atlas.sample(s,in.st)*clamp(in.a,0.f,1.f);
+  float4 rgba=atlas.sample(s,in.st);
+  float luma=dot(rgba.rgb,float3(.30,.59,.11));
+  rgba.rgb=mix(rgba.rgb,luma*float3(.86,.93,1.),stone);
+  return rgba*clamp(in.a,0.f,1.f);
 }
 )METAL";
 struct Renderer {
@@ -25,7 +28,10 @@ struct Renderer {
  id<MTLDevice> device;
  id<MTLCommandQueue> queue;
  id<MTLRenderPipelineState> pipeline;
- id<MTLTexture> atlas;
+ id<MTLTexture> atlas, scenery;
+ Stage stage;
+ std::array<int,Stage::Count> starts;
+ int eyewearFirst,eyewearEnd;
  id<MTLBuffer> indices;
  Renderer(NSString *folder,id<MTLDevice> dev):rig([[folder stringByAppendingPathComponent:@"Nailv.moc3"] fileSystemRepresentation]),device(dev){
   require(device!=nil,"Metal unavailable");
@@ -42,26 +48,35 @@ struct Renderer {
   c.destinationRGBBlendFactor=MTLBlendFactorOneMinusSourceAlpha;c.destinationAlphaBlendFactor=MTLBlendFactorOneMinusSourceAlpha;
   pipeline=[dev newRenderPipelineStateWithDescriptor:cfg error:&error];
   if(!pipeline){NSLog(@"%@",error);require(false,"Metal render pipeline unavailable");}
-  NSString *tex=[folder stringByAppendingPathComponent:@"textures/texture_00.png"];
+  require(rig.shapes.size()==Stage::split[Stage::Front],"Incompatible scene rig");
+  const int *offset=rig.col(45,rig.shapes.size());
+  eyewearFirst=offset[22];eyewearEnd=offset[24];
+  for(int k=0;k<Stage::Front;k++)starts[k]=offset[Stage::split[k]];
+  starts[Stage::Front]=int(rig.triangles.size());
+  atlas=load([folder stringByAppendingPathComponent:@"textures/texture_00.png"],true);
+  scenery=load([folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Stage.png"],false);
+  indices=[dev newBufferWithBytes:rig.triangles.data() length:sizeof(uint16_t)*rig.triangles.size() options:MTLResourceStorageModeShared];
+ }
+ id<MTLTexture> load(NSString *tex,bool character){
   CGImageSourceRef src=CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:tex],nullptr);
   require(src,"Missing atlas");
   CGImageRef im=CGImageSourceCreateImageAtIndex(src,0,nullptr);CFRelease(src);require(im,"PNG could not be loaded");
   size_t w=CGImageGetWidth(im),h=CGImageGetHeight(im);
-  require(w==2048&&h==2048);
+  require(character?(w==2048&&h==2048):(w==stageWidth&&h==stageHeight));
   vector<uint8_t> pixels(w*h*4);
   auto cs=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
   auto ctx=CGBitmapContextCreate(pixels.data(),w,h,8,4*w,cs,(uint32_t)kCGImageAlphaPremultipliedLast|(uint32_t)kCGBitmapByteOrder32Big);
   CGContextSetBlendMode(ctx,kCGBlendModeCopy);
   CGContextDrawImage(ctx,CGRectMake(0,0,w,h),im);
   CGImageRelease(im);CGContextRelease(ctx);CGColorSpaceRelease(cs);
-  silhouette.resize(w*h);for(size_t i=0;i<w*h;++i)silhouette[i]=pixels[4*i+3];
+  if(character){silhouette.resize(w*h);for(size_t i=0;i<w*h;++i)silhouette[i]=pixels[4*i+3];}
   auto desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
   desc.storageMode=MTLStorageModeShared;desc.usage=MTLTextureUsageShaderRead;
-  atlas=[dev newTextureWithDescriptor:desc];
-  [atlas replaceRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0 withBytes:pixels.data() bytesPerRow:w*4];
-  auto cmd=[queue commandBuffer];auto blit=[cmd blitCommandEncoder];[blit generateMipmapsForTexture:atlas];[blit endEncoding];[cmd commit];[cmd waitUntilCompleted];
+  auto texture=[device newTextureWithDescriptor:desc];
+  [texture replaceRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0 withBytes:pixels.data() bytesPerRow:w*4];
+  auto cmd=[queue commandBuffer];auto blit=[cmd blitCommandEncoder];[blit generateMipmapsForTexture:texture];[blit endEncoding];[cmd commit];[cmd waitUntilCompleted];
   require(!cmd.error,"Cannot create mipmaps");
-  indices=[dev newBufferWithBytes:rig.triangles.data() length:sizeof(uint16_t)*rig.triangles.size() options:MTLResourceStorageModeShared];
+  return texture;
  }
  bool hit(float nx,float ny) const{
   if(nx<0||nx>1||ny<0||ny>1)return false;
@@ -79,8 +94,9 @@ struct Renderer {
   }
   return false;
  }
- id<MTLCommandBuffer> render(id<MTLTexture> target,const Pose& pose,id<CAMetalDrawable> drawable=nil,bool paper=false){
+ id<MTLCommandBuffer> render(id<MTLTexture> target,const Pose& pose,id<CAMetalDrawable> drawable=nil,bool paper=false,const SceneFrame& scene={}){
   rig.evaluate(pose,true);
+  if(scene.visible())stage.prepare(rig,scene,pose);
   const auto &v=rig.stream;
   auto vb=[device newBufferWithBytes:v.data() length:sizeof(Vertex)*v.size() options:MTLResourceStorageModeShared];
   auto pass=[MTLRenderPassDescriptor renderPassDescriptor];auto c=pass.colorAttachments[0];
@@ -88,8 +104,30 @@ struct Renderer {
   c.clearColor=paper?MTLClearColorMake(.983,.966,.931,1):MTLClearColorMake(0,0,0,0);
   auto cmd=[queue commandBuffer];auto enc=[cmd renderCommandEncoderWithDescriptor:pass];
   [enc setRenderPipelineState:pipeline];[enc setCullMode:MTLCullModeNone];
-  [enc setVertexBuffer:vb offset:0 atIndex:0];[enc setFragmentTexture:atlas atIndex:0];
-  [enc drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:rig.triangles.size() indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:0];
+  const float gray=scene.id==Scene::Football?scene.alpha*act::stone(scene.t):0.f, clear=0;
+  auto character=[&](int begin,int end){
+    [enc setFragmentBytes:&gray length:sizeof(gray) atIndex:0];
+    [enc setVertexBuffer:vb offset:0 atIndex:0];[enc setFragmentTexture:atlas atIndex:0];
+    [enc drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:end-begin indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:sizeof(uint16_t)*begin];
+  };
+  if(!scene.visible())character(0,int(rig.triangles.size()));
+  else for(int i=0;i<Stage::Count;i++){
+    auto &fx=stage.fx[i];
+    if(!fx.empty()){
+      auto layer=[device newBufferWithBytes:fx.data() length:sizeof(Vertex)*fx.size() options:MTLResourceStorageModeShared];
+      [enc setFragmentBytes:(i==Stage::Held?&gray:&clear) length:sizeof(clear) atIndex:0];
+      [enc setVertexBuffer:layer offset:0 atIndex:0];[enc setFragmentTexture:scenery atIndex:0];
+      [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:fx.size()];
+    }
+    // While wiping, the actual glasses travel in front of the collar
+    // and thumbs but under the cloth. Never draw a second pair.
+    const bool cleaning=scene.id==Scene::Polish;
+    if(cleaning&&i==Stage::Back){
+      character(starts[i],eyewearFirst);
+      character(eyewearEnd,starts[i+1]);
+    }else if(i<Stage::Front)character(starts[i],starts[i+1]);
+    if(cleaning&&i==Stage::Table)character(eyewearFirst,eyewearEnd);
+  }
   [enc endEncoding];if(drawable)[cmd presentDrawable:drawable];[cmd commit];return cmd;
  }
 };

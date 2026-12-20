@@ -2,7 +2,9 @@
 
 奶绿在桌面陪你工作。花店弹幕机把 Codex、ChatGPT、Claude 和 Cowork 放在同一块任务栏里，完成后会变成可点击的置顶 Super Chat。
 
-**[下载 Mac 版 v1.5.1 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.5.1)　·　[离线说明](Mac/使用说明.txt)
+**[下载 Mac 版 v1.6.3 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.6.3/nailv-desktop-v1.6.3-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.6.3/nailv-desktop-v1.6.3-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.6.3)　·　[离线说明](Mac/使用说明.txt)
+
+**v1.6.3 新增[九幕场景和两个日常动作](#日常动作与场景动作)。** 右键奶绿，打开「场景动作」，就能看她撑伞、浇花、打游戏或唱歌。
 
 **只用桌宠、日程和本地任务，可直接跳过授权。** 想看普通聊天或云端 Cowork，请在首次启动时按[聊天窗口授权指南](#聊天窗口授权)操作。
 
@@ -14,9 +16,35 @@
 
 1. 双击打开 DMG，将左侧的 **花店桌宠与弹幕机** 拖到右侧的 **Applications（应用程序）**。复制完成后推出磁盘映像。备用 ZIP 解压后也带有应用程序快捷方式。
 2. 从「应用程序」启动。菜单栏出现叶子和双气泡两个图标。若弹出「选择要接入的聊天」，按需勾选客户端，或点「暂时跳过」。
-3. 拖动奶绿摆好位置，单击看她摇头，按住 Option 单击眨眼，双击鼓脸。右键可选「原地小跳」「日常动作」「安静待机」等。弹幕机右上角的「…」可以打开所有配置。
+3. 拖动奶绿摆好位置，单击看她摇头，按住 Option 单击眨眼，双击鼓脸。右键可选「场景动作」「原地小跳」「日常动作」「安静待机」等。弹幕机右上角的「…」可以打开所有配置。
 
 > **首次打开**　此版为本地临时签名，未经 Apple 公证。若提示无法验证开发者，请先核对来源和下方校验值。确认可信后，可按 [Apple 的官方说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」里为此应用选择「仍要打开」。如提示已损坏或包含恶意软件，请停止运行。
+
+## 日常动作与场景动作
+
+右键奶绿或点菜单栏的叶子，打开「场景动作」。可以单独点播，也可以选「依次播放九个场景」看完 **71 秒**的静音动画。中途选「结束场景」或切换动作，奶绿会先收手。播放场景无需新增权限。
+
+<p align="center">
+  <img src="docs/scenes.jpg" width="480" alt="奶绿在便利店拿伞、花店浇花、电脑前打游戏、唱歌、放烟花、玩健身环、解说足球、读奶典和收到莉莉丝消息的九幕预览">
+</p>
+
+| 场景 | 动作细节 |
+| --- | --- |
+| 便利店 · 拿透明伞 | 手指握住伞柄，再抬腕撑伞。雨珠沿着伞骨滑落。 |
+| 花店 · 给百合浇水 | 一手提壶，一手托住壶嘴，百合慢慢开花。 |
+| 电脑前 · 打游戏 | 一手按键，一手移动鼠标。手离开后，鼠标停在原地。 |
+| 歌回 · 唱歌 | 举起麦克风，垂眼唱完一句，换气后再接下一句。 |
+| 花火 · 卡绿 | 奶绿和夜王莉莉丝的拍立得随烟花升空，奶绿合掌许愿，金色火星拼出「卡绿」。 |
+| 健身环大冒险 | 戴上发带挤压三次健身环，最后坐下喘口气。 |
+| 花店足球解说员 | 扶耳麦、向内握拳、起跳庆祝，球却撞上门柱弹了回来。 |
+| 奶典公开处刑 | 翻开《奶典》，读着读着，突然合上书挡住脸，又偷偷看一眼。 |
+| 卡绿 · 挺好的 | 莉莉丝发来「挺好的」，奶绿的笑容逐渐凝固。消息气泡是动画道具。 |
+
+「日常动作」里还可以选 **擦眼镜** 和 **不许复读！**。前者会摘下眼镜，用薄荷绿眼镜布擦净两片镜片再戴好。后者会鼓起脸，逐个戳破「本质上来说」气泡。
+
+「待机时偶尔进入场景」默认关闭。勾选后，选择「自然待机」并打开「待机时随机做动作」，每隔两三个日常动作随机进入一幕。系统开启「减弱动态效果」时，只会手动进入场景。
+
+便利店的灵感来自[透明伞切片](https://www.bilibili.com/video/BV1hiMY6KEh1/)。花店拱窗参考[花店营业试运行](https://www.bilibili.com/video/BV1be4y1b7Mp/)，百合取自 [LAPLACE 的角色设定](https://laplace.live/about)。打游戏的出牌和舞台上的举麦分别参考[《超级键盘侠》实况](https://www.bilibili.com/video/BV1AY7jz2ETs/)和[《喜欢两个人》歌切](https://www.bilibili.com/video/BV1xkTszjEM7/)。动作按桌宠比例重新编排，程序不含直播画面、音轨或游戏素材。
 
 ## 聊天窗口授权
 
@@ -101,10 +129,10 @@
 
 ## 校验与更新
 
-下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.5.1/nailv-desktop-v1.5.1-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
+下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.6.3/nailv-desktop-v1.6.3-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.6.3/nailv-desktop-v1.6.3-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.6.3/nailv-desktop-v1.6.3-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
 
 ```sh
-shasum -a 256 -c nailv-desktop-v1.5.1-macOS-arm64.dmg.sha256
+shasum -a 256 -c nailv-desktop-v1.6.3-macOS-arm64.dmg.sha256
 ```
 
 更新前请从叶子和双气泡菜单分别退出，再替换应用。卸载前如有绑定请先断开微信。窗口丢失时，重新打开组合应用，或者使用「回到屏幕右下角」和「移到奶绿旁边」。
@@ -114,9 +142,9 @@ shasum -a 256 -c nailv-desktop-v1.5.1-macOS-arm64.dmg.sha256
 | 目录 | 内容 |
 | --- | --- |
 | [Mac](Mac) | 可直接运行的应用与中文使用说明 |
-| [src/pet](src/pet) | 桌宠 2.2.4，Objective-C++、Metal、动作与交互测试 |
+| [src/pet](src/pet) | 桌宠 2.5.3，Objective-C++、Metal、动作与交互测试 |
 | [src/overlay](src/overlay) | 弹幕机 1.10.1，Swift、AppKit、SQLite、日程和微信接口 |
-| [src/launcher](src/launcher) | 组合启动器 1.5.1，依次打开两个组件并避免重复启动 |
+| [src/launcher](src/launcher) | 组合启动器 1.6.3，依次打开两个组件并避免重复启动 |
 
 仅重新编译才需要安装带 Swift 编译器和 macOS SDK 的 Xcode 命令行工具。在 Apple 芯片 Mac 上保留完整仓库，从根目录运行以下命令。
 
@@ -127,8 +155,10 @@ bash build.sh test
 
 每次构建都在独立的 `build/run.*/` 目录中进行，应用在对应的 `dist/` 里。测试需要 Mac 图形会话，使用临时数据库、模拟会话、模拟授权回调和离线微信接口。构建直接复用 `Mac/` 中的运行模型、头像和图标。这里提供的是应用运行源码和绑定后的模型，不含原始立绘工程、Cubism Editor 工程或官方直播模型。
 
+场景图集已随源码提供。修改道具时，在临时目录安装 @napi-rs/canvas，将 src/pet 里的 stage-art.mjs 和 Keepsake.png 复制到同一目录。运行 node stage-art.mjs，把生成的 Stage.png 和 StageAtlas.hpp 一起放回 src/pet 后重新构建。
+
 需要重新打包时，在独立的 Python 3 环境中安装 `dmgbuild==1.6.7`，运行 `bash packaging/package.sh`。脚本从 `Mac/` 读取已签名的公开版应用，生成 DMG、ZIP 和 SHA-256 校验文件。直接下载应用无需安装这些工具。
 
 ## 关于作品
 
-明前奶绿的非官方同人项目。角色及原有美术设计归各自权利人所有。桌宠采用单幅立绘拆分绑定和专用网格渲染器，动作造型参考 [Laplace Live](https://laplace.live/fanarts) 与 [明前奶绿立绘合集](https://www.bilibili.com/opus/1022162380631572503)。项目与相关角色、软件和平台的官方团队无隶属关系。
+明前奶绿的非官方同人项目。「花火 · 卡绿」的拍立得里还有夜王莉莉丝。角色及原有美术设计归各自权利人所有。桌宠采用单幅立绘拆分绑定和专用网格渲染器，动作造型参考 [Laplace Live](https://laplace.live/fanarts) 与 [明前奶绿立绘合集](https://www.bilibili.com/opus/1022162380631572503)。项目与相关角色、软件和平台的官方团队无隶属关系。

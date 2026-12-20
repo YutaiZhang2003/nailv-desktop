@@ -3,6 +3,7 @@
 #include <memory>
 #include "Actions.hpp"
 using namespace tea;
+enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes};
 @class Companion;
 @interface CharacterView : MTKView
 @property(weak) Companion *host;
@@ -15,7 +16,11 @@ using namespace tea;
  Animator motion;
  HopPlayer hop;
  ActionPlayer daily;
- NSMenu *gestures;
+ NSMenu *gestures,*scenarios;
+ ScenePlayer theatre;
+ NSInteger afterScene;
+ BOOL mixScenes;
+ int untilScene,lastScene;
  double testPeak,testDrift;
  Pose screenPose;
  GestureHandoff release;
@@ -35,6 +40,7 @@ using namespace tea;
 -(void)savePlacement;
 -(BOOL)cancelJump;
 -(void)startJump;
+-(void)request:(NSInteger)tag;
 -(void)play:(tea::Action)index;
 -(void)endDaily;
 @end
@@ -60,12 +66,12 @@ using namespace tea;
  self.down=NO;
  if(self.dragged){[self.host clamp];[self.host savePlacement];}
  else if(self.caught)return;
- else if(e.clickCount>=2&&!(e.modifierFlags&NSEventModifierFlagOption))[self.host play:tea::Action::Pout];
- else [self.host clicked:(e.modifierFlags&NSEventModifierFlagOption)!=0];
+ else if(e.clickCount>=2&&!(e.modifierFlags&NSEventModifierFlagOption))[self.host request:DailyStart+int(tea::Action::Pout)];
+ else [self.host request:(e.modifierFlags&NSEventModifierFlagOption)?Smile:Once];
 }
 -(void)rightMouseDown:(NSEvent*)e{[self.host popup:e];}
 @end
-enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Small=20,Medium,Large,Huge,DailyStart=40};
+
 static const int heights[]={196,280,392,518};
 @implementation Companion
 -(NSMenuItem*)add:(NSMenu*)menu name:(NSString*)name tag:(int)tag symbol:(NSString*)icon{
@@ -84,11 +90,24 @@ static const int heights[]={196,280,392,518};
  NSArray *symbols=@[@"eyeglasses",@"moon.zzz",@"cup.and.saucer",@"leaf",@"questionmark.bubble",@"cloud.bolt",@"hand.wave"];
  for(int i=0;i<ActionPlayer::count;i++){
    auto item=[self add:gestures name:[NSString stringWithUTF8String:clips[i].title] tag:DailyStart+i symbol:symbols[i]];
+   if(i==int(tea::Action::AdjustGlasses))
+     [self add:gestures name:@"擦眼镜" tag:PolishGlasses symbol:@"sparkles"].toolTip=@"摘下眼镜，用眼镜布擦净两片镜片再戴好";
    if(i==int(tea::Action::Pout))item.toolTip=@"也可以双击奶绿";
  }
+ [self add:gestures name:@"不许复读！" tag:EchoBubble symbol:@"bubble.left.and.bubble.right"].toolTip=@"把「本质上来说」一个一个戳破";
  NSMenuItem *more=[[NSMenuItem alloc]initWithTitle:@"日常动作" action:nil keyEquivalent:@""];
  more.image=[NSImage imageWithSystemSymbolName:@"sparkle" accessibilityDescription:nil];
  more.submenu=gestures;[actions addItem:more];
+ scenarios=[[NSMenu alloc]initWithTitle:@"场景动作"];scenarios.autoenablesItems=NO;scenarios.delegate=self;
+ NSArray *icons=@[@"umbrella",@"leaf",@"gamecontroller",@"music.mic",@"sparkles",@"figure.strengthtraining.traditional",@"soccerball",@"book.closed",@"message.fill"];
+ for(int i=0;i<sceneCount;i++)[self add:scenarios name:[NSString stringWithUTF8String:sceneNames[i]] tag:SceneStart+i symbol:icons[i]];
+ [scenarios addItem:NSMenuItem.separatorItem];
+ [self add:scenarios name:@"依次播放九个场景" tag:Tour symbol:@"play.circle"];
+ [self add:scenarios name:@"结束场景" tag:StopScene symbol:@"stop.circle"];
+ [self add:scenarios name:@"待机时偶尔进入场景" tag:AmbientScenes symbol:nil].toolTip=@"自然待机并开启随机动作时，每隔两三个日常动作播放一个场景";
+ NSMenuItem *sceneMenu=[[NSMenuItem alloc]initWithTitle:@"场景动作" action:nil keyEquivalent:@""];
+ sceneMenu.image=[NSImage imageWithSystemSymbolName:@"theatermasks" accessibilityDescription:nil];
+ sceneMenu.submenu=scenarios;[actions addItem:sceneMenu];
  [actions addItem:NSMenuItem.separatorItem];
  [self add:actions name:@"自然待机" tag:Auto symbol:nil];
  [self add:actions name:@"持续摇头" tag:Continuous symbol:nil];
@@ -116,7 +135,14 @@ static const int heights[]={196,280,392,518};
 }
 -(void)menuNeedsUpdate:(NSMenu*)m{
  for(NSMenuItem *item in m.itemArray){
+  if(item.tag>=SceneStart&&item.tag<Tour){
+   item.state=theatre.active()&&!theatre.closing()&&item.tag==SceneStart+int(theatre.frame.id);
+   continue;
+  }
   switch(item.tag){
+   case Tour:item.state=theatre.tour;break;
+   case StopScene:item.enabled=theatre.active();break;
+   case AmbientScenes:item.state=mixScenes;break;
    case Occasional:item.state=daily.occasional;break;
    case Auto:item.state=!motion.constant&&!motion.calm;break;
    case Continuous:item.state=motion.constant;break;
@@ -152,7 +178,7 @@ static const int heights[]={196,280,392,518};
 }
 -(void)syncPlayback {
  clockTime=CACurrentMediaTime();view.paused=motion.paused||!window.isVisible;
- view.preferredFramesPerSecond=motion.calm&&!hop.active&&!daily.active()?30:60;
+ view.preferredFramesPerSecond=motion.calm&&!hop.active&&!daily.active()&&!theatre.active()?30:60;
 }
 // Only cache a settled frame. Ignore an unavailable display at the next launch.
 -(void)savePlacement {
@@ -202,7 +228,7 @@ static const int heights[]={196,280,392,518};
 }
 // A single local cue. It never carries a task, a chat title or a command.
 -(void)closingTime:(NSNotification*)note {
- if(!window.isVisible||motion.paused||view.down||openedMenu||hop.active||placing)return;
+ if(!window.isVisible||motion.paused||view.down||openedMenu||hop.active||placing||theatre.active())return;
  if(!selftest&&NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion)return;
  const double now=CACurrentMediaTime();
  if(lastClosingWave>0&&now-lastClosingWave<4)return;
@@ -253,19 +279,49 @@ static const int heights[]={196,280,392,518};
  }
  failure();
 }
--(void)choose:(NSMenuItem*)s{
- if(s.tag>=DailyStart&&s.tag<DailyStart+ActionPlayer::count){
-   [self play:tea::Action(s.tag-DailyStart)];return;
+// Finish withdrawing the current prop before moving to another hand path.
+-(void)request:(NSInteger)tag {
+ motion.paused=false;
+ if(!window.isVisible)[window orderFrontRegardless];
+ if(theatre.active()){
+   afterScene=tag==StopScene?0:tag;
+   theatre.cancel();[self syncPlayback];return;
  }
+ if(tag==PolishGlasses||tag==EchoBubble){
+   [self cancelJump];[self endDaily];
+   motion.lastTap=motion.smileAt=-20;
+   theatre.begin(tag==EchoBubble?Scene::Echo:Scene::Polish);
+   [self syncPlayback];return;
+ }
+ if(tag>=SceneStart&&tag<=Tour){
+   [self cancelJump];[self endDaily];
+   motion.lastTap=motion.smileAt=-20;
+   lastScene=tag==Tour?0:int(tag-SceneStart);
+   theatre.begin(Scene(lastScene),tag==Tour);
+   untilScene=3+daily.next()%2;
+   [self syncPlayback];return;
+ }
+ if(tag>=DailyStart&&tag<DailyStart+ActionPlayer::count){
+   [self play:tea::Action(tag-DailyStart)];return;
+ }
+ if(tag==Jump){[self startJump];return;}
+ if(tag==Once||tag==Smile){[self clicked:tag==Smile];return;}
+ if(tag==Auto||tag==Continuous||tag==Calm){
+   [self cancelJump];[self endDaily];motion.constant=tag==Continuous;motion.calm=tag==Calm;
+   motion.lastTap=motion.smileAt=-20;
+ }
+ [self syncPlayback];
+}
+-(void)choose:(NSMenuItem*)s{
+ if((s.tag>=DailyStart&&s.tag<=EchoBubble)||(s.tag>=SceneStart&&s.tag<=StopScene)||
+    s.tag==Jump||(s.tag>=Once&&s.tag<=Calm)){[self request:s.tag];return;}
  switch(s.tag){
   case ShowBoard:[self openBoard];return;
   case Occasional:daily.occasional=!daily.occasional;if(daily.occasional)daily.wait=13.5;break;
-  case Jump:[self startJump];return;
-  case Once:[self clicked:NO];return;
-  case Smile:[self clicked:YES];return;
-  case Auto:case Continuous:case Calm:
-   [self cancelJump];[self endDaily];motion.paused=false;motion.constant=s.tag==Continuous;motion.calm=s.tag==Calm;
-   motion.lastTap=motion.smileAt=-20;[window orderFrontRegardless];break;
+  case AmbientScenes:
+   mixScenes=!mixScenes;untilScene=3;
+   if(!selftest)[NSUserDefaults.standardUserDefaults setBool:mixScenes forKey:@"mixScenes"];
+   break;
   case Follow:motion.follow=!motion.follow;break;
   case Pin:window.level=window.level==NSFloatingWindowLevel?NSNormalWindowLevel:NSFloatingWindowLevel;break;
   case Pass:through=!through;window.ignoresMouseEvents=through;break;
@@ -294,13 +350,33 @@ static const int heights[]={196,280,392,518};
   double q=std::sqrt(dx*dx+dy*dy+limit*limit);
   dt=std::clamp(dt,0.,.075);
   if(openedMenu||motion.paused)dt=0.;
-  motion.step(dt,dx/q,dy/q,daily.active()||hop.active);
+  motion.step(dt,dx/q,dy/q,daily.active()||hop.active||theatre.active());
   const bool active=hop.active;
-  daily.idle(dt,motion,!active&&!view.down&&release.remaining()<=0&&window.isVisible);
+  const bool idle=!daily.active();
+  daily.idle(dt,motion,!active&&!theatre.active()&&!view.down&&release.remaining()<=0&&window.isVisible);
+  if(idle&&daily.active()&&mixScenes&&--untilScene<=0&&!NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion){
+    int i=daily.next()%sceneCount;
+    if(i==lastScene)i=(i+1+daily.next()%(sceneCount-1))%sceneCount;
+    [self request:SceneStart+i];
+  }else if(idle&&daily.active()&&daily.current==int(tea::Action::AdjustGlasses)&&daily.next()%2){
+    // Split the glasses slot with the existing adjustment. No extra wakeups,
+    // and no change to the separate ambient scene opt-in.
+    [self request:PolishGlasses];
+  }else if(idle&&daily.active()&&daily.current==int(tea::Action::Ponder)&&daily.next()%2){
+    [self request:EchoBubble];
+  }
   const bool acting=daily.active();
   // Hold the first, neutral frame until the previous hand can let go.
   double motionDt=release.nextStep(dt);
-  screenPose=active?hop.tick(motionDt,motion.pose):daily.tick(motionDt,motion.pose);
+  const bool onstage=theatre.active();
+  if(onstage){
+    screenPose=theatre.tick(std::max(0.,dt-release.remaining()),motion.pose);
+    if(!theatre.active()){
+      const NSInteger next=afterScene;afterScene=0;
+      daily.resetDelay();[self syncPlayback];
+      if(next)[self request:next];
+    }
+  }else screenPose=active?hop.tick(motionDt,motion.pose):daily.tick(motionDt,motion.pose);
   if(acting&&!daily.active())[self syncPlayback];
   if(release.remaining()>0)screenPose=release.tick(dt,screenPose);
   if(active){
@@ -316,7 +392,7 @@ static const int heights[]={196,280,392,518};
     if(!hop.active)[self syncPlayback];
   }
   id<CAMetalDrawable> draw=v.currentDrawable;if(!draw)return;
-  auto buffer=renderer->render(draw.texture,screenPose,draw);
+  auto buffer=renderer->render(draw.texture,screenPose,draw,false,theatre.frame);
   if(selftest&&drawCount==0){[buffer waitUntilCompleted];if(buffer.error){NSLog(@"%@",buffer.error);exit(2);}}
   drawCount++;
  }
@@ -349,6 +425,8 @@ static const int heights[]={196,280,392,518};
  if(selftest)window.alphaValue=.05;
  [window orderFrontRegardless];view.delegate=self;[self syncPlayback];
  daily.state=arc4random()|1u;motion.lastTap=.8;
+ mixScenes=!selftest&&[NSUserDefaults.standardUserDefaults boolForKey:@"mixScenes"];
+ untilScene=3;lastScene=-1;
  if(!selftest){
    [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(showCompanion:)
      name:@"io.github.nailv-desktop.teatime.show" object:@"io.github.nailv-desktop.together"
@@ -386,7 +464,7 @@ static const int heights[]={196,280,392,518};
     [self->view mouseDragged:click(NSEventTypeLeftMouseDragged,0)];
     [self->view mouseUp:click(NSEventTypeLeftMouseUp,0)];
     passed&=!self->hop.active&&self->view.dragged;
-    passed&=self->gestures.numberOfItems==ActionPlayer::count;
+    passed&=self->gestures.numberOfItems==EchoBubble-DailyStart+1;
     passed&=[[self->actions itemWithTag:ShowBoard].title isEqualToString:@"打开花店弹幕机"];
     [self choose:[self->actions itemWithTag:Hide]];
     passed&=!self->window.isVisible;
@@ -422,8 +500,45 @@ static const int heights[]={196,280,392,518};
     const double firstCue=self->lastClosingWave;
     [self closingTime:nil];
     passed&=firstCue==self->lastClosingWave&&firstCue>0;
+    [self endDaily];
+    NSMenuItem *clean=[self->gestures itemWithTag:PolishGlasses];
+    passed&=clean!=nil&&[clean.title isEqualToString:@"擦眼镜"]&&clean.target==self;
+    [self choose:clean];
+    passed&=self->theatre.frame.id==Scene::Polish&&!self->daily.active()&&!self->theatre.tour;
+    for(int n=0;n<180;n++)self->theatre.tick(1./60,self->motion.pose);
+    [self choose:[self->scenarios itemWithTag:StopScene]];
+    passed&=self->theatre.closing();
+    for(int n=0;n<86;n++)self->theatre.tick(1./60,self->motion.pose);
+    passed&=!self->theatre.active();
+    NSMenuItem *echo=[self->gestures itemWithTag:EchoBubble];
+    passed&=echo&&[echo.title isEqualToString:@"不许复读！"]&&echo.target==self;
+    [self choose:echo];
+    passed&=self->theatre.frame.id==Scene::Echo&&!self->theatre.tour;
+    for(int n=0;n<390;n++)self->theatre.tick(1./60,self->motion.pose);
+    passed&=!self->theatre.active();
+    for(int i=0;i<sceneCount;i++){
+      NSMenuItem *item=[self->scenarios itemWithTag:SceneStart+i];
+      passed&=item!=nil&&item.target==self&&[item.title isEqualToString:[NSString stringWithUTF8String:sceneNames[i]]];
+      [self choose:item];
+      passed&=int(self->theatre.frame.id)==i&&!self->daily.active();
+      for(int n=0;n<170;n++)self->theatre.tick(1./60,self->motion.pose);
+      [self choose:[self->actions itemWithTag:Pause]];
+      passed&=self->motion.paused&&self->view.paused;
+      [self choose:[self->scenarios itemWithTag:StopScene]];
+      passed&=self->theatre.closing()&&!self->motion.paused;
+      for(int n=0;n<84;n++)self->theatre.tick(1./60,self->motion.pose);
+      passed&=!self->theatre.active();
+    }
+    NSMenuItem *tourItem=[self->scenarios itemWithTag:Tour];
+    passed&=[tourItem.title isEqualToString:@"依次播放九个场景"]&&sceneCount==9;
+    [self choose:tourItem];
+    passed&=self->theatre.tour;
+    [self choose:[self->scenarios itemWithTag:SceneStart+2]];
+    [self choose:[self->actions itemWithTag:Jump]];
+    passed&=self->afterScene==Jump&&!self->hop.active&&!self->theatre.tour;
+    fprintf(stderr,"%d scene choices, tour, pause, cancel and queued switch %s\n",sceneCount,passed?"passed":"failed");
     fprintf(stderr,"Closing-time wave, pause and duplicate checks %s\n",passed?"passed":"failed");
-    fprintf(stderr,"app test %s, frames=%d, in-place hop (%.1f pt, x drift %.1f), drag, pause, click, double click, 7 actions, idle toggle, transparent panel and menu\n",passed?"passed":"failed",self->drawCount,self->testPeak,self->testDrift);
+    fprintf(stderr,"app test %s, frames=%d, in-place hop (%.1f pt, x drift %.1f), drag, pause, click, double click, 9 actions, idle toggle, transparent panel and menu\n",passed?"passed":"failed",self->drawCount,self->testPeak,self->testDrift);
     if(!passed)exit(3);[NSApp terminate:nil];
   });
  }

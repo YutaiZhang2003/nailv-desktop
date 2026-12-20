@@ -5,6 +5,7 @@ B="明前奶绿.app"
 mkdir -p "$B/Contents/"{MacOS,Resources/Nailv}
 cp Info.plist "$B/Contents/Info.plist"
 cp NailvApp "$B/Contents/MacOS/"
+cp Stage.png "$B/Contents/Resources/"
 cp -R Nailv/. "$B/Contents/Resources/Nailv/"
 if [[ -f Nailv.icns ]];then cp Nailv.icns "$B/Contents/Resources/";fi
 /usr/bin/plutil -lint "$B/Contents/Info.plist"
