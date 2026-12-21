@@ -1,10 +1,12 @@
 import AppKit
 
-final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
+@MainActor final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let prefs = UserDefaults.standard
     private let schedule = ReminderSchedule(prefs:.standard)
     @MainActor private lazy var weixin = WeixinBot(schedule:schedule)
-    private var preview: (activity:Activity, until:Date)?
+    private var settings: FlowerSettings!
+    private var preview: (notice:BoardNotice, until:Date)?
+    private var currentRoutine:ReminderNotice?
     private var reminderOnly = false
     private let store = TaskFeed()
     private let windows = DesktopStatus(.chat)
@@ -66,6 +68,10 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         board.onReminder = { [weak self] notice,delay in
             self?.answer(notice,delay:delay)
         }
+        board.onCalendar = { [weak self] event in
+            self?.settings.calendar.selected = FlowerCalendar.calendar.startOfDay(for:event.start)
+            self?.settings.show(.calendar)
+        }
         board.onMenu = { [weak self] e in
             guard let self else { return }
             NSMenu.popUpContextMenu(self.menu,with:e,for:self.board)
@@ -82,6 +88,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         companion = Self.petFrame()
         weixin.avatar = avatar
+        configureSettings(avatar)
         weixin.onScheduleChange = { [weak self] in self?.checkSchedule() }
         Task { [weak self] in await self?.weixin.start() }
         checkSchedule()
@@ -92,18 +99,29 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         chatGPT.onChange = { [weak self] in self?.renderTasks() }
         windows.start()
         chatGPT.start()
-        DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in
+        if CommandLine.arguments.contains("--settings") {
+            settings.show()
+        } else {
+          DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in
             guard let self else {return}
             ChatAccess.present([self.chatGPT,self.windows],firstLaunch:true)
+          }
         }
         sample()
-        refresher = Timer.scheduledTimer(withTimeInterval:1.6,repeats:true) { [weak self] _ in self?.sample() }
+        refresher = Timer.scheduledTimer(withTimeInterval:1.6,repeats:true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sample() }
+        }
         refresher?.tolerance = 0.18
-        let timer = Timer(timeInterval:1,repeats:true) { [weak self] _ in self?.tick() }
+        let timer = Timer(timeInterval:1,repeats:true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
         timer.tolerance = 0.1
         RunLoop.main.add(timer,forMode:.common)
         clock = timer
         NSWorkspace.shared.notificationCenter.addObserver(self,selector:#selector(wake),name:NSWorkspace.didWakeNotification,object:nil)
+        for name in [Notification.Name.NSSystemTimeZoneDidChange,.NSSystemClockDidChange,.NSCalendarDayChanged] {
+            NotificationCenter.default.addObserver(self,selector:#selector(clockChanged(_:)),name:name,object:nil)
+        }
         DistributedNotificationCenter.default().addObserver(self,selector:#selector(revealPanel(_:)),
             name:Notification.Name("io.github.nailv-desktop.taskbubbles.show"),object:"io.github.nailv-desktop.together",suspensionBehavior:.deliverImmediately)
         if CommandLine.arguments.contains("--connect-weixin") {
@@ -145,9 +163,23 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
             resize()
         }
     }
+    @objc nonisolated private func clockChanged(_ note:Notification) {
+        Task { @MainActor [weak self] in self?.refreshClock() }
+    }
+    private func refreshClock() {
+        let now = Date()
+        settings.calendar.refreshLocalTime(now:now)
+        // Timers use absolute fire dates. Recompute midnight even if the
+        // last successful fetch still counts as today in the new zone.
+        settings.live.schedule()
+        checkSchedule(now:now)
+        settings.refresh()
+        board.needsDisplay = true
+    }
     @objc private func wake() {
+        settings.updates?.schedule()
         companion = Self.petFrame()
-        checkSchedule()
+        refreshClock()
         sample()
         resize()
     }
@@ -220,10 +252,11 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         loading = true
         let source = store
         let keep = retention, mode = filter
-        queue.async { [weak self] in
+        // All reads of the mutable feed stay on the serial reader queue.
+        queue.async(execute: DispatchWorkItem { [weak self] in
             let result = source.read(filter:mode,retention:keep)
             DispatchQueue.main.async { self?.receive(result,readWith:keep,mode:mode) }
-        }
+        })
     }
     private func receive(_ result:FeedSnapshot,readWith keep:Retention,mode:SourceFilter) {
         loading = false
@@ -232,6 +265,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         renderTasks()
     }
     private func renderTasks() {
+        if settings?.page == .connections { settings.refresh() }
         let extra=(windows.enabled ? windows.rows:[]) + (chatGPT.enabled ? chatGPT.rows:[])
         var result=disk.withWindows(extra,now:Int64(Date().timeIntervalSince1970),retention:retention)
         if chatGPT.status == .online && result.codexIssue == StoreError.missing.description {
@@ -280,13 +314,13 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let tip = board.status
         let cx=board.tasks.filter{$0.source.isOpenAI && !$0.finished}.count
         let split=filter == .both ? "\nGPT 运行中 \(cx) · Claude 运行中 \(running-cx)" : "\n" + filter.label
-        item.button?.toolTip = "花店弹幕机 · " + tip + split + (board.notice.map { "\n奶绿提醒 · " + $0.activity.spec.title } ?? "")
+        item.button?.toolTip = "花店弹幕机 · " + tip + split + (board.notice.map { "\n奶绿提醒 · " + $0.title(privateMode:board.privacy) } ?? "")
         let mark = board.notice == nil ? "bubble.left.and.bubble.right.fill" : "bell.badge.fill"
         if item.button?.image?.accessibilityDescription != mark {
             let image = NSImage(systemSymbolName:mark,accessibilityDescription:mark)
             item.button?.image = image
         }
-        item.button?.setAccessibilityLabel(board.notice.map { "奶绿提醒 · " + $0.activity.spec.title } ?? "花店弹幕机")
+        item.button?.setAccessibilityLabel(board.notice.map { "奶绿提醒 · " + $0.title(privateMode:board.privacy) } ?? "花店弹幕机")
         if tip != statusText {
             statusText = tip
             let counts = (running > 0 ? " \(running)" : "") + (done > 0 ? " ✓\(done)" : "")
@@ -338,14 +372,20 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     private func checkSchedule(now:Date = Date()) {
         schedule.refreshTimeZone(now:now)
-        var next = schedule.due(at:now)
-        if let p = preview {
-            if next == nil && now < p.until {
-                let start = schedule[p.activity].scheduled(on:now)
-                next = ReminderNotice(activity:p.activity,scheduled:start,fire:start,preview:true)
-            } else { preview = nil }
+        let daily = schedule.due(at:now)
+        // Routine pushes remain independent of the currently visible card.
+        // Never forward an appointment, even if a preview is being shown.
+        if daily != currentRoutine {
+            currentRoutine = daily
+            if let daily { weixin.notify(daily) }
         }
-        if let next, !next.preview, let upcoming = schedule.next(after:now) {
+        let events = settings.calendar.due(at:now)
+        var next = BoardNotice.pick(daily:daily,events:events)
+        board.otherReminders = max(0,events.count + (daily == nil ? 0 : 1) - 1)
+        if let p = preview {
+            if next == nil && now < p.until { next = p.notice } else { preview = nil }
+        }
+        if let daily = next?.daily, !daily.preview, let upcoming = schedule.next(after:now) {
             let gap = upcoming.fire.timeIntervalSince(now)
             board.maximumDelay = gap > 600 ? 10 : gap > 300 ? 5 : 0
         } else { board.maximumDelay = 10 }
@@ -360,23 +400,32 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
             reminderOnly = true
             board.folded = true
         }
-        board.setReminder(next)
+        board.setNotice(next)
         updateUI()
         if let notice = next {
             panel.orderFrontRegardless()
-            MainActor.assumeIsolated { weixin.notify(notice) }
-            if schedule.claimWave(notice) && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            let wave: Bool
+            switch notice {
+            case .daily(let n): wave = schedule.claimWave(n)
+            case .event(let event): wave = schedule.wave && settings.calendar.claimWave(event)
+            }
+            if wave && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 DistributedNotificationCenter.default().postNotificationName(
                     Notification.Name("io.github.nailv-desktop.taskbubbles.clockOut"),
                     object:"io.github.nailv-desktop.taskbubbles",userInfo:nil,deliverImmediately:true)
             }
         }
     }
-    private func answer(_ notice:ReminderNotice,delay:Int) {
+    private func answer(_ notice:BoardNotice,delay:Int) {
         guard board.notice == notice else { return }
         let now = Date()
         if notice.preview { preview = nil }
-        else { schedule.respond(notice,delay:delay,now:now) }
+        else {
+            switch notice {
+            case .daily(let n): schedule.respond(n,delay:delay,now:now)
+            case .event(let e): settings.calendar.respond(e,delay:delay,now:now)
+            }
+        }
         checkSchedule(now:now)
     }
     private func addSchedule() {
@@ -410,7 +459,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         submenu.addItem(.separator())
         if let notice = board.notice {
-            option(notice.preview ? "结束预览" : "知道啦 · " + notice.activity.spec.title,
+            option(notice.preview ? "结束预览" : "知道啦 · " + String(notice.title(privateMode:board.privacy).prefix(22)),
                    #selector(acknowledgeFromMenu(_:))).representedObject = notice
             if !notice.preview {
                 for delay in [5,10] where delay <= board.maximumDelay {
@@ -424,7 +473,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         option("奶绿挥手",#selector(toggleWave),checked:schedule.wave)
     }
     @objc private func acknowledgeFromMenu(_ sender:NSMenuItem) {
-        if let notice = sender.representedObject as? ReminderNotice { answer(notice,delay:sender.tag) }
+        if let notice = sender.representedObject as? BoardNotice { answer(notice,delay:sender.tag) }
     }
     @objc private func toggleReminder(_ sender:NSMenuItem) {
         guard let id = sender.representedObject as? String, let kind = Activity(rawValue:id) else { return }
@@ -435,8 +484,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleWave() { schedule.toggleWave() }
     @objc private func previewReminder(_ sender:NSMenuItem) {
         guard let id = sender.representedObject as? String, let kind = Activity(rawValue:id) else { return }
-        preview = (kind,Date().addingTimeInterval(12))
-        checkSchedule()
+        applySetting(.preview(kind))
     }
     @objc private func editReminder(_ sender:NSMenuItem) {
         guard let id = sender.representedObject as? String, let kind = Activity(rawValue:id) else { return }
@@ -508,7 +556,15 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu:NSMenu) {
         menu.removeAllItems()
         _ = add("花店弹幕机 · " + statusText)
+        let preferences = add("花店设置…", #selector(openSettings))
+        preferences.image = NSImage(systemSymbolName:"gearshape",accessibilityDescription:nil)
+        preferences.keyEquivalent = ","
+        if let update = settings.updates?.newer {
+            add("新版本 " + update.tag + " · 查看更新…", #selector(openUpdates)).image =
+                NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
+        }
         add("打开奶绿桌宠",#selector(openPet)).image = NSImage(systemSymbolName:"leaf.fill",accessibilityDescription:"打开奶绿桌宠")
+        add("花店日历…",#selector(openCalendar)).image = NSImage(systemSymbolName:"calendar",accessibilityDescription:nil)
         addSchedule()
         weixin.addMenu(to:menu)
         addSourceStatus(.codex,issue:codexIssue)
@@ -566,7 +622,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         add("完成后保留").submenu = keepMenu
         _ = add("空闲时自动隐藏",#selector(toggleIdle),check:idleHidden)
-        _ = add("隐藏会话标题",#selector(togglePrivacy),check:board.privacy)
+        _ = add("隐藏会话和日历标题",#selector(togglePrivacy),check:board.privacy)
         _ = add("移到奶绿旁边",#selector(resetPosition))
         let opacity = NSMenu()
         for percent in [100,85,70] {
@@ -585,7 +641,10 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if menuTasks.indices.contains(sender.tag) { jump(menuTasks[sender.tag]) }
     }
     @objc private func selectSource(_ sender:NSMenuItem) {
-        guard let mode=SourceFilter(rawValue:sender.tag),mode != filter else {return}
+        setSource(sender.tag)
+    }
+    private func setSource(_ value:Int) {
+        guard let mode=SourceFilter(rawValue:value),mode != filter else {return}
         prefs.set(mode.rawValue,forKey:"taskSources")
         board.filter=mode
         windows.refresh()
@@ -634,7 +693,10 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateUI()
     }
     @objc private func retentionChanged(_ entry:NSMenuItem) {
-        guard let setting = Retention(rawValue:entry.tag) else { return }
+        setRetention(entry.tag)
+    }
+    private func setRetention(_ value:Int) {
+        guard let setting = Retention(rawValue:value) else { return }
         prefs.set(setting.rawValue,forKey:"retentionMinutes")
         board.retention = setting
         sample()
@@ -647,6 +709,7 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         board.privacy.toggle()
         prefs.set(board.privacy,forKey:"privacy")
         board.rebuildTargets()
+        updateUI()
     }
     @objc private func resetPosition() {
         position = nil
@@ -659,9 +722,92 @@ final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateUI()
     }
     @objc private func opacityChanged(_ entry:NSMenuItem) {
-        panel.alphaValue = CGFloat(entry.tag)/100
-        prefs.set(entry.tag,forKey:"alpha")
+        setOpacity(entry.tag)
+    }
+    private func setOpacity(_ percent:Int) {
+        guard [70,85,100].contains(percent) else { return }
+        panel.alphaValue = CGFloat(percent)/100
+        prefs.set(percent,forKey:"alpha")
     }
     @objc private func refreshNow() { sample() }
     @objc private func quit() { NSApp.terminate(nil) }
+}
+
+extension Overlay {
+    private func configureSettings(_ avatar: NSImage?) {
+        let pair = FlowerBundle()
+        let updates = pair.map { UpdateCheck(installed:$0.version,prefs:prefs) }
+        let pet = UserDefaults(suiteName:FlowerBundle.prefix + ".teatime")!
+        settings = FlowerSettings(prefs:prefs,pet:pet,schedule:schedule,avatar:avatar,updates:updates) { op in
+            guard let pair else { return .install }
+            return await pair.login(op)
+        }
+        settings.handle = { [weak self] action in self?.applySetting(action) }
+        settings.calendar.didEdit = { [weak self] in
+            self?.preview = nil
+            self?.checkSchedule()
+        }
+        settings.clientStatus = { [weak self] source in
+            guard let self else { return "" }
+            let monitor = source == .gpt ? self.chatGPT : self.windows
+            if !ChatAccess.scoped { return "需 macOS 27.3" }
+            if monitor.enabled && monitor.status == .off { return "来源已过滤" }
+            return monitor.status.rawValue
+        }
+        settings.weixinStatus = { [weak self] in self?.weixin.settingsSummary ?? "" }
+        weixin.onStatusChange = { [weak self] in self?.settings.refresh() }
+        DistributedNotificationCenter.default().addObserver(self,selector:#selector(settingsRequest(_:)),
+            name:Notification.Name(FlowerBundle.prefix + ".taskbubbles.settings"),
+            object:FlowerBundle.prefix + ".together",suspensionBehavior:.deliverImmediately)
+        settings.start()
+    }
+    @objc private func settingsRequest(_ note:Notification) { openSettings() }
+    @objc private func openSettings() { settings.show() }
+    @objc private func openCalendar() {
+        settings.calendar.selected = FlowerCalendar.calendar.startOfDay(for:Date())
+        settings.show(.calendar)
+    }
+    @objc private func openUpdates() { settings.show(.general) }
+    func menuDidClose(_ menu:NSMenu) {
+        DispatchQueue.main.async { [weak self] in self?.settings.refresh() }
+    }
+    private func applySetting(_ action:FlowerAction) {
+        switch action {
+        case .source(let value): setSource(value)
+        case .retention(let value): setRetention(value)
+        case .alpha(let value): setOpacity(value)
+        case .flag(let key,let on):
+            guard prefs.bool(forKey:key.rawValue) != on else { return }
+            switch key {
+            case .privacy: togglePrivacy()
+            case .pinCompleted: togglePinning()
+            case .idleHidden: toggleIdle()
+            case .fold:
+                if reminderOnly {
+                    prefs.set(on,forKey:"fold")
+                } else { toggleFold() }
+            }
+        case .position: resetPosition()
+        case .showPet: openPet()
+        case .changedSchedule: preview = nil; checkSchedule()
+        case .preview(let activity):
+            guard board.notice?.preview != false else { NSSound.beep(); return }
+            let start = schedule[activity].scheduled(on:Date())
+            let item = ReminderNotice(activity:activity,scheduled:start,fire:start,preview:true)
+            preview = (.daily(item),Date().addingTimeInterval(12))
+            checkSchedule()
+        case .previewEvent(let event):
+            guard board.notice?.preview != false else { NSSound.beep(); return }
+            preview = (.event(CalendarReminder(event,preview:true)),Date().addingTimeInterval(12))
+            checkSchedule()
+        case .access: authorizeWindows()
+        case .weixin:
+            let holder = NSMenu()
+            weixin.addMenu(to:holder)
+            if let submenu = holder.items.first?.submenu {
+                submenu.popUp(positioning:nil,at:NSEvent.mouseLocation,in:nil)
+                settings.refresh()
+            }
+        }
+    }
 }

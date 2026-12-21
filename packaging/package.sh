@@ -20,6 +20,7 @@ mkdir "$temp/mount"
 hdiutil attach "$out.dmg" -readonly -noautoopen -nobrowse -mountpoint "$temp/mount" >/dev/null
 trap 'hdiutil detach "$temp/mount"' EXIT
 codesign --verify --deep --strict "$temp/mount/花店桌宠与弹幕机.app"
+cmp Mac/使用说明.txt "$temp/mount/使用说明.txt"
 test "$(readlink "$temp/mount/Applications")" = "/Applications"
 hdiutil detach "$temp/mount"
 trap - EXIT
@@ -31,6 +32,7 @@ ditto -c -k --norsrc "$temp/folder" "$out.zip"
 unzip -tq "$out.zip"
 ditto -x -k "$out.zip" "$temp/zip-check"
 codesign --verify --deep --strict "$temp/zip-check/花店桌宠与弹幕机.app"
+cmp Mac/使用说明.txt "$temp/zip-check/使用说明.txt"
 test "$(readlink "$temp/zip-check/Applications")" = "/Applications"
 cd "$temp"
 for file in *.dmg *.zip;do shasum -a 256 "$file" >"$file.sha256"; done

@@ -22,6 +22,13 @@ import AppKit
         set { prefs.set(newValue,forKey:"wxSchedulePush") }
     }
     var onScheduleChange:(()->Void)?
+    var onStatusChange:(()->Void)?
+    var settingsSummary: String {
+        if account != nil && ["bound","online","sent"].contains(state) {
+            return usePush ? "已连接 · 推送已开启" : "已连接 · 推送已关闭"
+        }
+        return status.replacingOccurrences(of:"\n",with:" ")
+    }
     var avatar:NSImage?
     init(schedule:ReminderSchedule,prefs:UserDefaults = .standard,api:WXTransport = WXAPI(),
          store:WXStore = WXKeychain(),now:@escaping ()->Date = Date.init) {
@@ -55,6 +62,7 @@ import AppKit
     func shutdown() { stop() }
     private func report(_ key:String,_ message:String,qr:String="") {
         state=key;status=message
+        onStatusChange?()
         // Only coarse states are visible outside the app. No credentials,
         // message text, scan challenges or account identifiers in preferences.
         if prefs.string(forKey:"wxLinkStatus") != key { prefs.set(key,forKey:"wxLinkStatus") }

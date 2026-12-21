@@ -3,7 +3,7 @@
 #include <memory>
 #include "Actions.hpp"
 using namespace tea;
-enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes};
+enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Settings,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes};
 @class Companion;
 @interface CharacterView : MTKView
 @property(weak) Companion *host;
@@ -41,6 +41,7 @@ enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,E
 -(BOOL)cancelJump;
 -(void)startJump;
 -(void)request:(NSInteger)tag;
+-(void)storeOption:(NSInteger)tag;
 -(void)play:(tea::Action)index;
 -(void)endDaily;
 @end
@@ -123,6 +124,7 @@ static const int heights[]={196,280,392,518};
  sizeItem.submenu=sizes;[actions addItem:sizeItem];
  [self add:actions name:@"回到屏幕右下角" tag:Home symbol:@"arrow.down.right.square"];
  [actions addItem:NSMenuItem.separatorItem];
+ [self add:actions name:@"花店设置…" tag:Settings symbol:@"gearshape"].keyEquivalent=@",";
  [self add:actions name:@"打开花店弹幕机" tag:ShowBoard symbol:@"bubble.left.and.bubble.right.fill"];
  [self add:actions name:@"暂停动作" tag:Pause symbol:@"pause"];
  [self add:actions name:@"隐藏奶绿" tag:Hide symbol:@"eye.slash"];
@@ -247,17 +249,60 @@ static const int heights[]={196,280,392,518};
 -(void)clicked:(BOOL)wink{
  [self cancelJump];[self endDaily];
  motion.paused=false;
+ BOOL continuous=motion.constant;
  if(wink){motion.constant=false;motion.lastTap=-20;motion.wink();}
  else {motion.sway();if(motion.constant)motion.constant=false;}
+ if(continuous)[self storeOption:Auto];
  [window orderFrontRegardless];[self syncPlayback];
 }
 -(void)showCompanion:(NSNotification*)note {
  [NSApp unhideWithoutActivation];[window orderFrontRegardless];[self syncPlayback];
 }
--(void)openBoard {
+// Both menus use the pet's own preferences. Cross-process notifications
+// are just invalidations, never arbitrary keys or values to apply.
+-(void)storeOption:(NSInteger)tag {
+ if(selftest)return;
+ NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+ switch(tag){
+  case Auto:case Continuous:case Calm:[prefs setInteger:tag-Auto forKey:@"idleMode"];break;
+  case Occasional:[prefs setBool:daily.occasional forKey:@"randomActions"];break;
+  case AmbientScenes:[prefs setBool:mixScenes forKey:@"mixScenes"];break;
+  case Follow:[prefs setBool:motion.follow forKey:@"followPointer"];break;
+  case Pin:[prefs setBool:window.level==NSFloatingWindowLevel forKey:@"keepOnTop"];break;
+  case Pass:[prefs setBool:through forKey:@"clickThrough"];break;
+  case Small:case Medium:case Large:case Huge:[prefs setInteger:sizeIndex forKey:@"petSize"];break;
+  default:return;
+ }
+ [prefs synchronize];
+ [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"io.github.nailv-desktop.teatime.changed"
+   object:@"io.github.nailv-desktop.teatime" userInfo:nil deliverImmediately:YES];
+}
+-(void)loadOptions:(NSNotification*)note {
+ if(selftest)return;
+ NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+ if(note)[prefs synchronize];
+ NSInteger size=[prefs integerForKey:@"petSize"];
+ if([prefs objectForKey:@"petSize"] && size>=0 && size<4 && size!=sizeIndex){
+   BOOL paused=motion.paused;
+   [self resize:(int)size atHome:NO];[self savePlacement];
+   motion.paused=paused;
+ }
+ NSInteger mode=[prefs integerForKey:@"idleMode"];
+ motion.constant=mode==1;motion.calm=mode==2;
+ motion.follow=[prefs boolForKey:@"followPointer"];
+ window.level=[prefs boolForKey:@"keepOnTop"]?NSFloatingWindowLevel:NSNormalWindowLevel;
+ through=[prefs boolForKey:@"clickThrough"];
+ window.ignoresMouseEvents=through;
+ if(!daily.occasional && [prefs boolForKey:@"randomActions"])daily.wait=13.5;
+ daily.occasional=[prefs boolForKey:@"randomActions"];
+ if(mixScenes!=[prefs boolForKey:@"mixScenes"])untilScene=3;
+ mixScenes=[prefs boolForKey:@"mixScenes"];
+ [self syncPlayback];
+}
+-(void)openBoard:(BOOL)settings {
  NSString *identifier=@"io.github.nailv-desktop.taskbubbles";
  if([NSRunningApplication runningApplicationsWithBundleIdentifier:identifier].count){
-   [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"io.github.nailv-desktop.taskbubbles.show"
+   [NSDistributedNotificationCenter.defaultCenter postNotificationName:(settings?@"io.github.nailv-desktop.taskbubbles.settings":@"io.github.nailv-desktop.taskbubbles.show")
     object:@"io.github.nailv-desktop.together" userInfo:nil deliverImmediately:YES];
    return;
  }
@@ -271,7 +316,7 @@ static const int heights[]={196,280,392,518};
    NSBundle *app=[NSBundle bundleWithURL:url];
    if(![app.bundleIdentifier isEqualToString:identifier]||![app.executableURL.lastPathComponent isEqualToString:@"NailvTasks"])continue;
    NSWorkspaceOpenConfiguration *cfg=NSWorkspaceOpenConfiguration.configuration;
-   cfg.activates=NO;cfg.addsToRecentItems=NO;cfg.arguments=@[@"--show-companions"];
+   cfg.activates=NO;cfg.addsToRecentItems=NO;cfg.arguments=@[settings?@"--settings":@"--show-companions"];
    [NSWorkspace.sharedWorkspace openApplicationAtURL:url configuration:cfg completionHandler:^(NSRunningApplication *target,NSError *err){
      if(!target||err)dispatch_async(dispatch_get_main_queue(),failure);
    }];
@@ -308,6 +353,7 @@ static const int heights[]={196,280,392,518};
  if(tag==Once||tag==Smile){[self clicked:tag==Smile];return;}
  if(tag==Auto||tag==Continuous||tag==Calm){
    [self cancelJump];[self endDaily];motion.constant=tag==Continuous;motion.calm=tag==Calm;
+   [self storeOption:tag];
    motion.lastTap=motion.smileAt=-20;
  }
  [self syncPlayback];
@@ -316,11 +362,10 @@ static const int heights[]={196,280,392,518};
  if((s.tag>=DailyStart&&s.tag<=EchoBubble)||(s.tag>=SceneStart&&s.tag<=StopScene)||
     s.tag==Jump||(s.tag>=Once&&s.tag<=Calm)){[self request:s.tag];return;}
  switch(s.tag){
-  case ShowBoard:[self openBoard];return;
+  case Settings:case ShowBoard:[self openBoard:s.tag==Settings];return;
   case Occasional:daily.occasional=!daily.occasional;if(daily.occasional)daily.wait=13.5;break;
   case AmbientScenes:
    mixScenes=!mixScenes;untilScene=3;
-   if(!selftest)[NSUserDefaults.standardUserDefaults setBool:mixScenes forKey:@"mixScenes"];
    break;
   case Follow:motion.follow=!motion.follow;break;
   case Pin:window.level=window.level==NSFloatingWindowLevel?NSNormalWindowLevel:NSFloatingWindowLevel;break;
@@ -331,6 +376,7 @@ static const int heights[]={196,280,392,518};
   case End:[NSApp terminate:nil];return;
   default:if(s.tag>=Small&&s.tag<=Huge){[self resize:int(s.tag-Small) atHome:NO];[self savePlacement];}break;
  }
+ [self storeOption:s.tag];
  [self syncPlayback];
 }
 -(void)pointer:(NSTimer*)sender {
@@ -425,9 +471,13 @@ static const int heights[]={196,280,392,518};
  if(selftest)window.alphaValue=.05;
  [window orderFrontRegardless];view.delegate=self;[self syncPlayback];
  daily.state=arc4random()|1u;motion.lastTap=.8;
- mixScenes=!selftest&&[NSUserDefaults.standardUserDefaults boolForKey:@"mixScenes"];
  untilScene=3;lastScene=-1;
  if(!selftest){
+   [NSUserDefaults.standardUserDefaults registerDefaults:@{@"keepOnTop":@YES,@"followPointer":@YES,@"randomActions":@YES}];
+   [self loadOptions:nil];
+   [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(loadOptions:)
+     name:@"io.github.nailv-desktop.teatime.reload" object:@"io.github.nailv-desktop.taskbubbles"
+     suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
    [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(showCompanion:)
      name:@"io.github.nailv-desktop.teatime.show" object:@"io.github.nailv-desktop.together"
      suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
@@ -466,6 +516,7 @@ static const int heights[]={196,280,392,518};
     passed&=!self->hop.active&&self->view.dragged;
     passed&=self->gestures.numberOfItems==EchoBubble-DailyStart+1;
     passed&=[[self->actions itemWithTag:ShowBoard].title isEqualToString:@"打开花店弹幕机"];
+    passed&=[[self->actions itemWithTag:Settings].title isEqualToString:@"花店设置…"];
     [self choose:[self->actions itemWithTag:Hide]];
     passed&=!self->window.isVisible;
     [self showCompanion:nil];

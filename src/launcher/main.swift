@@ -1,4 +1,35 @@
 import AppKit
+import ServiceManagement
+
+// SMAppService.mainApp must be invoked by this bundle, never by the
+// task monitor in Contents/Helpers. Do not open either UI on this path.
+if CommandLine.arguments.dropFirst().first == "--login-item" {
+    guard CommandLine.arguments.count == 3 else { exit(64) }
+    let operation = CommandLine.arguments[2]
+    let service = SMAppService.mainApp
+    do {
+        switch operation {
+        case "status": break
+        case "enable":
+            let path = Bundle.main.bundleURL.resolvingSymlinksInPath().path
+            guard !path.hasPrefix("/Volumes/"), !path.contains("/AppTranslocation/") else { exit(65) }
+            if service.status != .enabled && service.status != .requiresApproval { try service.register() }
+        case "disable":
+            if service.status == .enabled || service.status == .requiresApproval { try service.unregister() }
+        default: exit(64)
+        }
+    } catch {
+        if service.status != .requiresApproval || operation != "enable" { exit(66) }
+    }
+    switch service.status {
+    case .enabled: print("enabled")
+    case .requiresApproval: print("approval")
+    case .notRegistered: print("off")
+    case .notFound: print("missing")
+    @unknown default: exit(67)
+    }
+    exit(0)
+}
 
 // One short-lived launcher, one existing menu bar item for each companion.
 struct Component {

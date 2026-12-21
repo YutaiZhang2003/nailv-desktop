@@ -19,13 +19,18 @@ func leaf(x:CGFloat,y:CGFloat,s:CGFloat,angle:CGFloat,tint:Int,alpha:CGFloat) {
     color(tint,alpha).setFill();p.fill()
     NSGraphicsContext.restoreGraphicsState()
 }
-let w=680,h=408
+let w=680,h=500
 for scale in [1,2] {
     let pic=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:w*scale,pixelsHigh:h*scale,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
     pic.size=NSSize(width:w,height:h)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:pic)!
     NSGradient(starting:color(0xf2f4dc),ending:color(0xfffaf1))!.draw(in:NSRect(x:0,y:0,width:w,height:h),angle:54)
+    // Keep the app and Applications above the guide, at their Finder coordinates.
+    NSGraphicsContext.saveGraphicsState()
+    let header=NSAffineTransform()
+    header.translateX(by:0,yBy:CGFloat(h-408))
+    header.concat()
     leaf(x:-55,y:267,s:5.1,angle:-48,tint:0xb3cc8d,alpha:0.30)
     leaf(x:-44,y:309,s:5.2,angle:-78,tint:0x7cac89,alpha:0.16)
     leaf(x:700,y:457,s:5.1,angle:129,tint:0xc1d980,alpha:0.23)
@@ -50,8 +55,9 @@ for scale in [1,2] {
         color(0x56824b,CGFloat(x-268)/50).setFill()
         NSBezierPath(ovalIn:NSRect(x:x-2,y:188,width:4,height:4)).fill()
     }
-    label("从「应用程序」启动后，可勾选 ChatGPT 或 Claude，点「申请权限」。",51,14,.semibold,0x365636)
-    label("只用桌宠和本地任务可跳过。稍后可从「… → 聊天窗口权限」设置。",26,12.5,.medium,0x56634a)
+    NSGraphicsContext.restoreGraphicsState()
+    label("从「应用程序」启动，右键奶绿打开「花店设置…」。",51,14,.semibold,0x365636)
+    label("只用桌宠、日历和本地任务可跳过聊天授权。需要时在「… → 聊天窗口权限」开启。",26,12.5,.medium,0x56634a)
     NSGraphicsContext.restoreGraphicsState()
     let url=URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent(scale==1 ? "install.png":"install@2x.png")
     try pic.representation(using:.png,properties:[:])!.write(to:url)

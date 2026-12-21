@@ -337,8 +337,10 @@ struct SceneFrame {
     bob=-104*leap-9*beat(t-4.43,.11);
     pitch=9+6*leap-14*ice-6*listen;gy=.86-.92*ice;
     gx=std::clamp(shot.pos.x/244.+.37,-.88,.93);
-    yaw=14*gx;tilt=5*gx-3.7*listen+1.35*wave(t,1.1)*tense-4*ice;
-    drop=.23*tense-.31*leap+.33*land+.37*ice;
+    // Lean the listening ear into the hand so the reach stays compact.
+    yaw=14*gx;tilt=5*gx+10.8*listen+1.35*wave(t,1.1)*tense-4*ice;
+    pitch-=6.8*listen;
+    drop=.23*tense-.31*leap+.33*land+.37*ice+.81*listen;
     p[KneeR]=a*(.16*prep+.21*leap+.18*land);
     p[KneeL]=a*(.18*prep+.38*leap+.17*land);
     p[FootSpread]=a*(.21*leap+.044*land);

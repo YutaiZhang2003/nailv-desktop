@@ -145,6 +145,15 @@ struct Stage {
      const double clearance=60.-std::hypot(y,23.);
      const double offset=.5*(clearance-x+std::hypot(clearance-x,12.));
      aim.x+=sign*z*offset*ease(0.,.29,q);
+     if(s.id==Scene::Football){
+       // The forearm can shorten in projection while it swings past
+       // the camera. At full extension let the elbow follow the wrist.
+       const double length=std::hypot(aim.x,aim.y)/z;
+       if(length>138.){
+         const double projected=138.+27.*std::tanh((length-138.)/27.);
+         aim=aim*blend(1.,projected/length,ease(.04,.64,q));
+       }
+     }
      roll=sign*(atan2(aim.y,sign*aim.x)-atan2(fore.y,sign*fore.x));
      joint=cuff+aim;
    }
@@ -596,33 +605,55 @@ struct Stage {
  // The wrist is the origin of the knit cuff. Use its longitudinal
  // axis even while braking or changing pose. In this view the thumbs
  // sit *behind* the four knuckles, on the outside of the silhouette.
- void cheerHand(const Rig& rig,const SceneFrame& s,int side,double opacity){
+ void cheerHand(Rig& rig,const SceneFrame& s,int side,double fold){
+   // Keep the resting fingers and the narrow, edge-on view. From the
+   // first glimpse of the back of the hand, use this one articulated
+   // surface. The cup grip must never appear between these two views.
+   for(int mesh:{41+side,48+side}){
+     const auto& m=rig.shapes[mesh];
+     for(int j=0;j<m.n;j++)rig.stream[m.firstVertex+j].alpha=0;
+   }
+   const double opacity=ease(.126,.164,fold);
+   if(opacity<.002)return;
    const double t=s.t,z=s.zoom,mirror=side?-1.:1.;
    const Pt wrist=anchor(rig,56+side,17);
    const Pt down=anchor(rig,56+side,24)-anchor(rig,56+side,10);
    const double cuff=atan2(-down.x,down.y);
-   const double support=side?0.:act::listen(t)*ease(.61,1.29,s.remainingTime);
+   const double support=side?0.:span(t,.43,.91,1.89,2.54)*ease(.61,1.29,s.remainingTime);
    const double lift=act::lift(t,side)*ease(.61,1.29,s.remainingTime);
    const double press=span(t-.062*side,2.23,2.96,4.22,4.71);
-   // Keep the heel continuous with the cuff. Flex by a few degrees
-   // towards the chin while cheering, towards the cup while listening.
-   const double flex=mirror*(.035+.102*lift-.066*support);
-   const Pt approach=(anchor(rig,48+side,62)-wrist).turn(-cuff);
-   const double relaxed=1.-ease(.45,.95,s.contact);
-   const double angle=cuff+blend(flex,atan2(approach.x,-approach.y),relaxed);
-   auto local=[&](Pt p){return wrist+Pt{mirror*p.x,p.y}.turn(angle)*z;};
-   const double open=blend(.024*(1.-press)+.325*relaxed,1.,support);
-   draw(Held,Tile::CheerThumb,local({-27+6*open,-16+6*open}),z*(.976+.03*open),angle-mirror*(-.056+.45*open),opacity,mirror);
+   // Track the actual leading fingertip of the edge mesh (13,-58).
+   // As the wrist rolls, reveal the palm's width before folding the
+   // fingers. Both the thumb and the knuckles use the same projection.
+   const int edge=53+2*side;
+   const auto& narrow=rig.shapes[edge];
+   const double cover=ease(.146,.193,fold);
+   for(int j=0;j<narrow.n;j++)rig.stream[narrow.firstVertex+j].alpha*=1.-cover;
+   const Pt tip=(lerp(anchor(rig,edge,14),anchor(rig,edge,23),17./23.)-wrist).turn(-cuff);
+   const double face=ease(.137,.302,fold);
+   const double settle=ease(.045,.93,s.contact);
+   const double flex=mirror*(.035+.102*lift-.107*support*settle-.098*(1.-settle));
+   const double angle=cuff+blend(atan2(tip.x,-tip.y),flex,ease(.14,.254,fold));
+   // Turning a hand changes its visible width, never its bone length.
+   // The heel to knuckle distance remains fixed, even at the ear.
+   constexpr double sy=.672;
+   const double sx=blend(.34,.64,face);
+   auto local=[&](Pt p){return wrist+Pt{mirror*p.x*sx,p.y*sy}.turn(angle)*z;};
+   const double open=blend(.945,blend(.024*(1.-press),.935,support),settle);
+   draw(Held,Tile::CheerThumb,local({-27+6*open,-16+6*open}),z*sy*(.976+.03*open),angle-mirror*(-.056+.45*open),opacity,mirror*sx/sy);
    // Two projected phalanges share a row of knuckles. Form the
    // metacarpal arch first, then extend the fingers independently.
    // The short rounded crests stay visible when the tips turn away.
    surface(Held,Tile::CheerBack,16,33,opacity,[&](double x,double y){
      const double finger=std::clamp((x+29.)/61.,0.,1.);
-     const double extended=std::clamp(open+(.5-finger)*.77*open*(1.-open),0.,1.);
+     const double curl=.203*finger*finger+.061*ease(.29,.02,finger);
+     const double extended=std::clamp(open*(1.-curl*face)+(.5-finger)*.73*face*open*(1.-open),0.,1.);
      const double h=-y,travel=std::clamp(h-69.,0.,16.),end=std::max(h-85.,0.);
-     const double arch=1.-.000089*(x+14.)*(x+14.)*ease(7.,68.,h);
+     // Keep the central metacarpal rigid. Finish the shallow arch
+     // before the finger joints fold, so the outer mesh never inverts.
+     const double arch=1.-.000089*std::max(0.,x*(x+28.))*ease(7.,68.,h);
      const double fist=(h-.759*travel-.245*end)*arch;
-     const double reach=h+(2.69-.00095*(x+8.)*(x+8.))*travel;
+     const double reach=h+(.24-.00034*(x+8.)*(x+8.))*travel;
      const double width=1.+(1.-extended)*.046*ease(25.,67.,h);
      return local({width*x+.17*extended*travel,-blend(fist,reach,extended)});
    });
@@ -630,16 +661,10 @@ struct Stage {
  // Replace the underlying gesture only while the wrist is raised.
  void gesture(Rig& rig,const SceneFrame& s,int side){
    const double t=s.t,z=s.zoom,q=s.contact,sign=side?1.:-1.;
-   const bool cheering=s.id==Scene::Football;
-   const double k=cheering?ease(.38,.73,q):ease(.33,.78,q);
-   const double native=cheering?1.-ease(.23,1.,k):1.-k;
+   const double k=ease(.33,.78,q);
    for(int mesh:{41+side,48+side,52+2*side,53+2*side}){
      const auto& m=rig.shapes[mesh];
-     for(int j=0;j<m.n;j++)rig.stream[m.firstVertex+j].alpha*=native;
-   }
-   if(cheering){
-     if(k>.001)cheerHand(rig,s,side,ease(0.,.8,k));
-     return;
+     for(int j=0;j<m.n;j++)rig.stream[m.firstVertex+j].alpha*=1.-k;
    }
    const double roll=sign*.37;
    const Pt wrist=anchor(rig,56+side,17);
@@ -788,7 +813,7 @@ struct Stage {
        // hands; the elbows do not swing out when she starts to jump.
        const Pt rest=body(sign*(149-12*drawIn+12*lift+6*ice+5*i*(1.-lift)),
                         780+quake-13*drawIn-94*lift-20*jump*raised+12*ice+4*i);
-       const Pt target=lerp(rest,head({-222,106}),ear);
+       const Pt target=lerp(rest,head({-225,111}),ear);
        const double turn=sign*(.485+.243*lift+.562*ear);
        const Pt offset=anchor(rig,48+i,62)-anchor(rig,56+i,17);
        pairGrip(rig,s,target+offset.turn(q*turn),turn,i);
@@ -956,9 +981,8 @@ struct Stage {
    case Scene::Polish:polish(rig,s);break;
    case Scene::Ring:case Scene::Football:case Scene::Book:case Scene::Reply:case Scene::Echo:
      encore(rig,s);
-     if(s.id==Scene::Echo||s.id==Scene::Football){
-       for(int i:{0,1})gesture(rig,s,i);
-     }
+     if(s.id==Scene::Football)for(int i:{0,1})cheerHand(rig,s,i,p[i?FoldL:FoldR]*.01);
+     if(s.id==Scene::Echo)for(int i:{0,1})gesture(rig,s,i);
      break;
    default:break;
   }

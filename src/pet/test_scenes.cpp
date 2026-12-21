@@ -224,15 +224,17 @@ static void props(const Rig& rig,const Stage& stage,const SceneFrame& s,Pt face)
      const double length=dist(top-w)/s.zoom;
      assert(dist(base-w)<.04);
      assert((hand.x*axis.x+hand.y*axis.y)>.986*dist(hand)*dist(axis));
-     assert((index.x-little.x)*sign>30*s.zoom);
+     assert((index.x-little.x)*sign>.65*dist(index-little));
      const Pt radial={-hand.y*sign,hand.x*sign};
-     assert(((thumb.x-w.x)*radial.x+(thumb.y-w.y)*radial.y)>28*dist(hand)*s.zoom);
+     assert(((thumb.x-w.x)*radial.x+(thumb.y-w.y)*radial.y)>.71*dist(hand)*dist(hand));
      if(!i&&t>1.4&&t<1.88){
-       // The supporting hand opens against the actual earpiece.
-       assert(locate(stage,Stage::Table,Tile::Headset,x,{-255,-5}));
-       assert(length>129&&dist(x-top)<45*s.zoom);
+       // The fingers cradle the lower part of the earpiece, next to
+       // its brass button. Both targets are in the headset mesh.
+       assert(locate(stage,Stage::Table,Tile::Headset,x,{-255,49}));
+       assert(locate(stage,Stage::Table,Tile::Headset,y,{-243,47}));
+       assert(length>66&&length<68&&dist(x-index)<9*s.zoom&&dist(y-top)<7*s.zoom);
      }else if(i||t>2.55){
-       assert(length>75&&length<90);
+       assert(length>54&&length<57);
        assert(top.y<w.y-45*s.zoom && (top.x-w.x)*sign<12*s.zoom);
      }
    }
@@ -377,6 +379,51 @@ static void checkElbows(Rig& rig,Stage& stage,const Pose& rest,Scene gesture,dou
  assert(checked*dt>1.5);
  if(gesture==Scene::Fireworks)assert(lifting&&airborne&&held>2.07);
 }
+// Watch the hand *between* the resting and cheering poses as well. The
+// old grip could pass a check at the earpiece while doubling in area on
+// the way there. Measure in model units to factor out the camera zoom.
+static void checkCheer(Rig& rig,Stage& stage,const Pose& base,int fps){
+ const double dt=1./fps;
+ for(double cut:{.58,.91,1.59,3.76,10.}){
+   ScenePlayer player;player.begin(Scene::Football);
+   double last[2][2]={};
+   int samples=0;
+   while(player.active()){
+     if(player.frame.t>=cut&&!player.closing())player.cancel();
+     auto p=player.tick(dt,base);
+     const auto& s=player.frame;
+     if(!s.visible())continue;
+     rig.evaluate(p,true);stage.prepare(rig,s,p);
+     for(int i:{0,1}){
+       auto at=[&](int m,int v){return rig.stream[rig.shapes[m].firstVertex+v];};
+       assert(at(41+i,0).alpha==0&&at(48+i,0).alpha==0);
+       auto size=[&](Pt d){return std::hypot(d.x,d.y)/s.zoom;};
+       const Pt wrist=screen(at(56+i,17));
+       assert(size(wrist-screen(at(37+i,126)))<166.);
+       const double fold=p[i?FoldL:FoldR];
+       if(fold<16.5){last[i][0]=0; continue;}
+       auto hand=[&](Pt uv){
+         Pt x;assert(locate(stage,Stage::Held,Tile::CheerBack,x,uv,i));return x;
+       };
+       assert(size(hand({0,0})-wrist)<.05);
+       if(fold>=19.4)assert(at(53+2*i,0).alpha==0);
+       const double length=size(hand({-9,-97})-wrist);
+       const double width=size(hand({42,-56})-hand({-42,-56}));
+       assert(width>28&&width<57&&length>54&&length<68);
+       // Palm bones do not scale with the wrist roll or finger curl.
+       assert(std::abs(size(hand({0,-51})-wrist)-34.27)<.03);
+       if(i==0&&s.t<1.88&&cut>1.88)assert(length>66&&length<67.5);
+       if(last[i][0]>0){
+         assert(std::abs(width-last[i][0])<295*dt);
+         assert(std::abs(length-last[i][1])<92*dt);
+       }
+       last[i][0]=width;last[i][1]=length;
+       samples++;
+     }
+   }
+   assert(samples>0);
+ }
+}
 int main(){
  static_assert(sceneCount==9&&int(Scene::Football)==int(Scene::Ring)+1&&int(Scene::Book)==int(Scene::Football)+1);
  static_assert(tourSeconds>70.999&&tourSeconds<71.001);
@@ -388,6 +435,7 @@ int main(){
  auto base=a.pose;
  int total=0,cancels=0;
  for(int fps:{30,60,120}){
+  checkCheer(rig,stage,base,fps);
   verifyContacts(rig,stage,base,fps);
   ScenePlayer tour;
   tour.begin(Scene::Rain,true);

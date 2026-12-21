@@ -513,13 +513,14 @@ func closingChecks() {
     var store = schedule
     view.onReminder = { reminder, delay in
         replies.append(delay)
-        store.respond(reminder,delay:delay,now:clock)
-        view.setReminder(store.due(at:clock))
+        guard case .daily(let daily) = reminder else { fatalError() }
+        store.respond(daily,delay:delay,now:clock)
+        view.setNotice(store.due(at:clock).map(BoardNotice.daily))
     }
     view.setTasks(Array(four.prefix(3)),animate:false)
     let header = Board.bar
     let first = view.rowBox(0)
-    view.setReminder(card)
+    view.setNotice(.daily(card))
     assert(view.rowBox(0).minY == first.minY+116 && view.reminderButtons.count == 3)
     assert(view.visible.count == 3 && view.tasks.count == 3 && view.runningCount == 2)
     assert(view.target(NSPoint(x:20,y:78)) == .none)
@@ -528,7 +529,7 @@ func closingChecks() {
     assert(view.pages == 2 && view.pinPages == 2)
     assert(view.target(NSPoint(x:view.pinPager.maxX-6,y:view.pinPager.midY)) == .pinNext)
     click(rect(view.pinPager.maxX-10,view.pinPager.minY,6,18))
-    assert(view.pinPage == 1 && view.notice == card && view.visible.first?.source == .cowork)
+    assert(view.pinPage == 1 && view.notice == .daily(card) && view.visible.first?.source == .cowork)
     view.turnPinPage(-1)
     view.folded = true
     view.onReflow?()
@@ -541,12 +542,12 @@ func closingChecks() {
     assert(store.next(after:clock)?.fire == at(12,18,18,5))
     assert(store.due(at:clock.addingTimeInterval(299)) == nil)
     clock = at(12,18,18,5)
-    view.setReminder(store.due(at:clock))
-    assert(store.claimWave(view.notice!))
+    view.setNotice(store.due(at:clock).map(BoardNotice.daily))
+    assert(store.claimWave(view.notice!.daily!))
     click(view.reminderButtons[2].frame)
     assert(replies == [5,10] && view.notice == nil)
     clock = at(12,18,18,15)
-    view.setReminder(store.due(at:clock))
+    view.setNotice(store.due(at:clock).map(BoardNotice.daily))
     click(view.reminderButtons[0].frame)
     assert(replies == [5,10,0] && view.notice == nil)
     store = ReminderSchedule(prefs:prefs)
@@ -560,17 +561,63 @@ func closingChecks() {
     assert(ReminderSchedule(prefs:prefs).next(after:clock)?.fire == at(12,18,21,30))
     var preview = card
     preview.preview = true
-    view.setReminder(preview)
+    view.setNotice(.daily(preview))
     assert(view.reminderButtons.count == 1)
     let box = view.reminderButtons[0].frame
     send(.leftMouseDown,box)
-    view.setReminder(card)
+    view.setNotice(.daily(card))
     send(.leftMouseUp,box)
-    assert(replies.count == 3 && view.notice == card)
+    assert(replies.count == 3 && view.notice == .daily(card))
     view.folded = false
-    view.setReminder(nil)
+    view.setNotice(nil)
     view.setTasks([],animate:false)
     view.onReminder = nil
+    let appointment = FlowerEvent(title:"组会 · 汇报本周进展",start:at(12,18,15,30),lead:10)
+    let note = CalendarReminder(appointment)
+    var opened:UUID?
+    var delays = [Int]()
+    view.onCalendar = { opened = $0.id }
+    view.onReminder = { alert,delay in
+        assert(alert == .event(note))
+        delays.append(delay)
+    }
+    let oldPrivacy = view.privacy
+    view.privacy = false
+    view.maximumDelay = 10
+    view.setNotice(.event(note))
+    view.setTasks(Array(four.prefix(2)),animate:false)
+    savePreview("calendar-notice.png",scale:2)
+    click(view.eventBody)
+    assert(opened == appointment.id)
+    for button in view.reminderButtons { click(button.frame) }
+    assert(delays == [0,5,10])
+    let diary = FlowerCalendar(prefs:prefs)
+    let show = at(12,18,15,0)
+    let day = LaplaceFeed.beijing.startOfDay(for:show)
+    let feed = LaplaceFeed(source:.api,days:[day],slots:[show:"花店歌回（示例）"],through:day)
+    assert(diary.merge(feed,now:show.addingTimeInterval(-30)))
+    let live = diary.due(at:show).first!
+    assert(live.isLive && BoardNotice.event(live).title(privateMode:true) == "日历事件")
+    view.setNotice(.event(live))
+    savePreview("calendar-broadcast.png",scale:2)
+    view.setNotice(.event(note))
+    view.privacy = true
+    assert(view.notice?.title(privateMode:view.privacy) == "日历事件")
+    view.folded = true
+    view.otherReminders = 2
+    view.setTasks([],animate:false)
+    savePreview("calendar-private.png",scale:2)
+    send(.leftMouseDown,view.reminderButtons[0].frame)
+    view.setNotice(.daily(card))
+    send(.leftMouseUp,view.reminderButtons[0].frame)
+    assert(delays == [0,5,10])
+    view.setNotice(nil)
+    view.onCalendar = nil
+    view.onReminder = nil
+    view.otherReminders = 0
+    view.privacy = oldPrivacy
+    view.folded = false
+    print("PASS   calendar body, preview, privacy, folded panel, stale clicks, dismiss and both snooze intervals")
     print("PASS   weekday 18:00 local, \(cal.timeZone.identifier), weekend, DST x2, midnight, restart, wake, snooze, acknowledge, preview, folded panel, phase-safe clicks")
 }
 closingChecks()
@@ -601,7 +648,7 @@ func routineChecks() {
             assert(item.activity == kind && item.fire == date && item.scheduled == date)
             assert(s.due(at:date.addingTimeInterval(-1))?.activity != kind)
             if day == 18 {
-                view.setReminder(item)
+                view.setNotice(.daily(item))
                 savePreview("reminder-"+kind.rawValue+".png",scale:2)
                 let heading = ("奶绿提醒 · " + kind.spec.heading) as NSString
                 assert(heading.size(withAttributes:[.font:NSFont.systemFont(ofSize:13.5,weight:.bold)]).width < 148)
@@ -615,7 +662,7 @@ func routineChecks() {
             assert(s.due(at:at(day,8,30))?.activity != .startWork && s.due(at:at(day,18)) == nil)
         }
     }
-    view.setReminder(nil)
+    view.setNotice(nil)
     for (month,day) in [(3,8),(11,1)] {
         let sunday = cal.date(from:DateComponents(year:2026,month:month,day:day,hour:7,minute:30))!
         let before = cal.date(byAdding:.day,value:-1,to:sunday)!

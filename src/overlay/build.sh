@@ -6,7 +6,7 @@ if [[ "$(swiftc -version)" == *"Swift version 6.1."* && -d /Library/Developer/Co
     sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX15.5.sdk
 fi
 compiler=(swiftc -sdk "$sdk" -module-cache-path "$PWD/cache" -target arm64-apple-macosx13.0 -swift-version 5)
-src=(Schedule.swift Board.swift Drawing.swift TaskStore.swift ClaudeStore.swift SessionWindows.swift DesktopStatus.swift ChatAccess.swift AccessGuide.swift Launcher.swift)
+src=(Schedule.swift Board.swift Drawing.swift TaskStore.swift ClaudeStore.swift SessionWindows.swift DesktopStatus.swift ChatAccess.swift AccessGuide.swift Launcher.swift ReleaseCheck.swift Settings.swift SettingsView.swift FlowerCalendar.swift FlowerCalendarView.swift LiveSchedule.swift)
 wechat=(WeixinAPI.swift WeixinPanel.swift WeixinAssistant.swift WeixinBot.swift)
 case "$1" in
     test)
@@ -16,6 +16,8 @@ case "$1" in
         ./visualcheck
         "${compiler[@]}" -parse-as-library Schedule.swift Drawing.swift "${wechat[@]}" WeixinTests/main.swift -o weixintest
         ./weixintest
+        "${compiler[@]}" -parse-as-library -whole-module-optimization TaskStore.swift Schedule.swift ReleaseCheck.swift Settings.swift SettingsView.swift FlowerCalendar.swift FlowerCalendarView.swift LiveSchedule.swift SettingsTests/main.swift -o settingstest
+        ./settingstest
         ;;
     icon)
         "${compiler[@]}" Drawing.swift Icon/main.swift -o icon-render

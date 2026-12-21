@@ -21,7 +21,7 @@ struct PanelAnchor {
 
 enum Hit: Equatable {
     case task(String), header, menu, fold, previous, next, pinPrevious, pinNext, none
-    case reminder(ReminderNotice,Int)
+    case reminder(BoardNotice,Int), calendar(CalendarReminder)
 }
 
 // Hold the desaturated card briefly before fading the group as a single layer.
@@ -103,15 +103,19 @@ final class Board: NSView, NSViewToolTipOwner {
     var onReflow: (()->Void)?
     var onMenu: ((NSEvent)->Void)?
     var onMoved: (()->Void)?
-    var onReminder: ((ReminderNotice,Int)->Void)?
-    private(set) var notice: ReminderNotice?
+    var onReminder: ((BoardNotice,Int)->Void)?
+    var onCalendar: ((CalendarReminder)->Void)?
+    private(set) var notice: BoardNotice?
+    var otherReminders = 0 {
+        didSet { if oldValue != otherReminders { needsDisplay = true } }
+    }
     var maximumDelay = 10 {
         didSet { if oldValue != maximumDelay { rebuildTargets() } }
     }
     private var noticeHeight: CGFloat { notice == nil ? 0 : 116 }
     private var noticeBox: NSRect { rect(14,66,Self.width-28,109) }
     private var taskTop: CGFloat { 66 + noticeHeight }
-    func setReminder(_ next:ReminderNotice?) {
+    func setNotice(_ next:BoardNotice?) {
         guard notice != next else { return }
         let first = page*pageSize
         notice = next
@@ -287,6 +291,7 @@ final class Board: NSView, NSViewToolTipOwner {
             addToolTip(rowBox(i), owner:self, userData:nil)
         }
         for button in reminderButtons { addToolTip(button.frame,owner:self,userData:nil) }
+        if case .event = notice { addToolTip(eventBody,owner:self,userData:nil) }
         addToolTip(Self.bar,owner:self,userData:nil)
         window?.invalidateCursorRects(for:self)
         if let window { hover(at: convert(window.mouseLocationOutsideOfEventStream,from:nil)) }
@@ -294,6 +299,7 @@ final class Board: NSView, NSViewToolTipOwner {
     }
     @objc func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point pointInView: NSPoint, userData data: UnsafeMutableRawPointer?) -> String {
         switch target(pointInView) {
+        case .calendar(let event): return privacy ? "查看花店日历" : event.title + " · 打开花店日历"
         case .reminder(let n,let delay):
             if n.preview { return "关闭示例，不影响正式提醒" }
             return delay == 0 ? "收起本次提醒" : "\(delay) 分钟后再提醒一次"
@@ -313,6 +319,7 @@ final class Board: NSView, NSViewToolTipOwner {
         addCursorRect(Self.fold, cursor:.pointingHand)
         addCursorRect(Self.menu, cursor:.pointingHand)
         for button in reminderButtons { addCursorRect(button.frame,cursor:.pointingHand) }
+        if case .event = notice { addCursorRect(eventBody,cursor:.pointingHand) }
         for i in visible.indices { addCursorRect(rowBox(i),cursor:.pointingHand) }
         if pages > 1 && !folded { addCursorRect(pager,cursor:.pointingHand) }
     }
@@ -331,6 +338,7 @@ final class Board: NSView, NSViewToolTipOwner {
         if let notice, let button = reminderButtons.first(where:{ $0.frame.contains(p) }) {
             return .reminder(notice,button.delay)
         }
+        if case .event(let event) = notice, eventBody.contains(p) { return .calendar(event) }
         if pinPages > 1 && !folded && pinPager.contains(p) { return p.x < pinPager.midX ? .pinPrevious : .pinNext }
         if pages > 1 && !folded && pager.contains(p) { return p.x < pager.midX ? .previous : .next }
         for (i,task) in visible.enumerated() where rowBox(i).contains(p) { return .task(task.key) }
@@ -369,6 +377,7 @@ final class Board: NSView, NSViewToolTipOwner {
         guard old == target(convert(e.locationInWindow,from:nil)) else { return }
         switch old {
         case .reminder(let n,let delay): onReminder?(n,delay)
+        case .calendar(let event): onCalendar?(event)
         case .task(let id):
             if let thread = tasks.first(where:{$0.key==id}) { activate(thread,pin:pin) }
         case .menu: onMenu?(e)
@@ -446,32 +455,49 @@ final class Board: NSView, NSViewToolTipOwner {
             label("\(page+1) / \(pages)",p,12,.semibold,color(0xfff8ea),align:.center,time:true)
         }
     }
-    private func drawReminder(_ n:ReminderNotice) {
+    var eventBody: NSRect { rect(noticeBox.minX,noticeBox.minY,noticeBox.width,69) }
+    private func drawReminder(_ n:BoardNotice) {
         let r = noticeBox
         let card = roundPath(r,16)
-        let ink = color(0x453359), plum = color(0x704f95)
-        painted(card,color(0xf7f1ff))
+        let calendar = n.daily == nil
+        let ink = color(calendar ? 0x293f30 : 0x453359), primaryInk = color(calendar ? 0x3e7053 : 0x704f95)
+        painted(card,color(calendar ? 0xf0f8e8 : 0xf7f1ff))
         NSGraphicsContext.saveGraphicsState()
         card.addClip()
         let strip = rect(r.minX,r.minY,r.width,30)
-        NSGradient(starting:color(0x7752a6),ending:color(0x9a71b6))?.draw(in:strip,angle:0)
-        glint(r.minX+191,r.minY+16,5,0.68)
-        glint(r.minX+203,r.minY+10,2.4,0.9)
+        NSGradient(starting:color(calendar ? 0x365d48 : 0x7752a6),ending:color(calendar ? 0x739655 : 0x9a71b6))?.draw(in:strip,angle:0)
+        if otherReminders > 0 {
+            label("+\(otherReminders)",rect(r.minX+157,r.minY,39,30),11,.bold,.white,align:.center)
+        } else {
+            glint(r.minX+178,r.minY+16,5,0.68)
+            glint(r.minX+190,r.minY+10,2.4,0.9)
+        }
         NSGraphicsContext.restoreGraphicsState()
-        line(card,color(0x9f7cba),1.1)
-        glyph("bell.fill",rect(r.minX+11,r.minY,18,30),12,.white,.semibold)
-        label((n.preview ? "预览 · " : "奶绿提醒 · ") + n.activity.spec.heading,rect(r.minX+34,r.minY,148,30),13.5,.bold,.white)
-        let time = rect(r.maxX-91,r.minY+5,80,20)
-        fill(roundPath(time,10),color(0x3f245f,0.32))
-        label("本地  " + n.clock,time,11.5,.semibold,.white,align:.center,time:true)
-        label(n.message,rect(r.minX+14,r.minY+32,r.width-28,36),15.4,.semibold,ink)
+        line(card,color(calendar ? 0x7b9b64 : 0x9f7cba),1.1)
+        glyph(calendar ? "calendar" : "bell.fill",rect(r.minX+11,r.minY,18,30),12,.white,.semibold)
+        let time = rect(r.maxX-115,r.minY+5,104,20)
+        fill(roundPath(time,10),color(calendar ? 0x203d28 : 0x3f245f,0.32))
+        let heading = rect(r.minX+34,r.minY,otherReminders > 0 ? 123 : 143,30)
+        switch n {
+        case .daily(let daily):
+            label((daily.preview ? "预览 · " : "奶绿提醒 · ") + daily.activity.spec.heading,heading,13.5,.bold,.white)
+            label("本地  " + daily.clock,time,11.5,.semibold,.white,align:.center,time:true)
+            label(daily.message,rect(r.minX+14,r.minY+32,r.width-28,36),15.4,.semibold,ink)
+        case .event(let event):
+            let kind = event.isLive && !privacy ? "奶绿直播" : "花店日历"
+            let prefix = event.preview ? "日历预览" : event.snoozed ? "日历 · 再次提醒" : kind
+            label(prefix,heading,13.5,.bold,.white)
+            label(event.timeLabel,time,11.5,.semibold,.white,align:.center,time:true)
+            label(n.title(privateMode:privacy),rect(r.minX+14,r.minY+32,r.width-49,36),15.4,.semibold,ink)
+            glyph("chevron.right",rect(r.maxX-29,r.minY+32,17,36),11,primaryInk,.semibold)
+        }
         for button in reminderButtons {
             let hit = Hit.reminder(n,button.delay)
             let primary = button.delay == 0
             let shape = roundPath(button.frame,12)
-            fill(shape,primary ? plum : color(0xe9dcf7))
+            fill(shape,primary ? primaryInk : color(calendar ? 0xdeedd5 : 0xe9dcf7))
             if pressed == hit { fill(shape,color(0x36214b,0.16)) }
-            else if hovered == hit { fill(shape,primary ? color(0xffffff,0.13) : color(0x8054b2,0.10)) }
+            else if hovered == hit { fill(shape,primary ? color(0xffffff,0.13) : primaryInk.withAlphaComponent(0.10)) }
             label(button.title,button.frame,12.5,.bold,primary ? .white : ink,align:.center)
         }
     }
