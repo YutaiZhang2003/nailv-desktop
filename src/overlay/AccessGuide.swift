@@ -4,7 +4,8 @@ import AppKit
 // Building the view has no access to system permissions or chat data.
 private final class GuideCanvas:NSView {
     override var isFlipped:Bool {true}
-    var choosing=true
+    var cards=[NSRect]()
+    var requesting=false
     private func ink(_ light:Int,_ dark:Int)->NSColor {
         color(effectiveAppearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua ? dark : light)
     }
@@ -13,9 +14,9 @@ private final class GuideCanvas:NSView {
         bounds.fill()
         NSGradient(starting:ink(0xeef4dc,0x35452c),ending:ink(0xfff7e6,0x473a2f))?
             .draw(in:rect(0,0,bounds.width,112),angle:12)
-        if choosing {
-            for y:CGFloat in [177,248] {
-                let box=NSBezierPath(roundedRect:rect(25,y,478,61),xRadius:13,yRadius:13)
+        if !requesting {
+            for frame in cards {
+                let box=NSBezierPath(roundedRect:frame,xRadius:13,yRadius:13)
                 ink(0xf3f5e9,0x33372e).setFill();box.fill()
                 ink(0xe0e6d4,0x474d40).setStroke();box.stroke()
             }
@@ -28,7 +29,7 @@ private final class GuideCanvas:NSView {
             NSBezierPath(roundedRect:rect(25,360,478,49),xRadius:12,yRadius:12).fill()
         }
         NSColor.separatorColor.setFill()
-        rect(25,425,478,1).fill()
+        rect(25,bounds.height-65,478,1).fill()
     }
 }
 
@@ -38,6 +39,8 @@ final class AccessGuide:NSObject,NSWindowDelegate {
     private let available:Set<TaskSource>
     private var initial:Set<TaskSource>
     private var firstLaunch:Bool
+    private var offerCalendar:Bool
+    private var calendarBox:NSButton?
     private(set) var selection:Set<TaskSource>
     private(set) var requesting=false
     private var boxes=[TaskSource:NSButton]()
@@ -45,24 +48,26 @@ final class AccessGuide:NSObject,NSWindowDelegate {
     private var action:NSButton?
     private var timer:Timer?
     var apply:((Set<TaskSource>)->Void)?
+    var enableCalendar:(()->Void)?
     var onClose:(()->Void)?
     var status:((TaskSource)->DesktopStatus.Connection)?
 
-    init(available:Set<TaskSource>,initial:Set<TaskSource>,suggested:TaskSource?=nil,firstLaunch:Bool) {
+    init(available:Set<TaskSource>,initial:Set<TaskSource>,suggested:TaskSource?=nil,firstLaunch:Bool,
+         offerCalendar:Bool=false) {
         self.available=available.intersection(ChatAccess.clients)
         self.firstLaunch=firstLaunch
+        self.offerCalendar=firstLaunch && offerCalendar
         self.initial=initial
         self.selection=initial.intersection(self.available)
         if let suggested,self.available.contains(suggested) {selection.insert(suggested)}
         window=NSWindow(contentRect:canvas.bounds,styleMask:[.titled,.closable],backing:.buffered,defer:false)
         super.init()
-        window.title="花店弹幕机 · 聊天窗口权限"
         window.contentView=canvas
         window.delegate=self
         window.isReleasedWhenClosed=false
         window.isMovableByWindowBackground=true
-        window.center()
         choose()
+        window.center()
     }
     func raise() {
         NSApp.activate(ignoringOtherApps:true)
@@ -79,7 +84,12 @@ final class AccessGuide:NSObject,NSWindowDelegate {
         boxes.removeAll()
         badges.removeAll()
         action=nil
-        canvas.choosing = !requesting
+        calendarBox=nil
+        canvas.cards.removeAll()
+        canvas.requesting=requesting
+        window.title=offerCalendar ? "花店桌宠与弹幕机 · 首次设置" : "花店弹幕机 · 聊天窗口权限"
+        let height:CGFloat=offerCalendar ? (available.isEmpty ? 342 : 590) : 490
+        window.setContentSize(NSSize(width:528,height:height))
         canvas.needsDisplay=true
         let portrait=NSImageView(frame:rect(25,21,70,70))
         if let file=Bundle.main.url(forResource:"Portrait",withExtension:"png") {
@@ -90,7 +100,8 @@ final class AccessGuide:NSObject,NSWindowDelegate {
         portrait.imageScaling = .scaleProportionallyUpOrDown
         portrait.setAccessibilityElement(false)
         canvas.addSubview(portrait)
-        label("花店弹幕机   ·   步骤 "+(requesting ? "2 / 2" : "1 / 2"),rect(111,17,390,18),12,.semibold,.secondaryLabelColor)
+        let kicker=offerCalendar ? "花店桌宠与弹幕机   ·   首次设置" : "聊天窗口权限   ·   步骤 "+(requesting ? "2 / 2" : "1 / 2")
+        label(kicker,rect(111,17,390,18),12,.semibold,.secondaryLabelColor)
         label(heading,rect(110,39,408,32),23,.bold)
         label(caption,rect(111,76,405,22),13,.medium,.secondaryLabelColor)
     }
@@ -111,16 +122,44 @@ final class AccessGuide:NSObject,NSWindowDelegate {
         b.controlSize = .large
         b.font = .systemFont(ofSize:14,weight:.medium)
         b.keyEquivalent=key
-        b.frame=rect(x,440,width,36)
+        b.frame=rect(x,canvas.bounds.height-50,width,36)
         canvas.addSubview(b)
         return b
     }
     @objc private func choose() {
         requesting=false
-        reset("选择要接入的聊天","桌宠、日程和本地 Codex、Cowork 任务无需授权。")
-        label("需要显示普通聊天或云端任务时，勾选对应的 Mac 客户端。",rect(26,135,476,31),14,.medium)
+        if offerCalendar {
+            reset("欢迎来到花店","选择想用的功能，稍后也能在「花店设置」中更改。")
+            canvas.cards.append(rect(25,129,478,94))
+            let box=NSButton(checkboxWithTitle:"每日同步直播日历",target:self,action:#selector(calendarChanged))
+            box.identifier=NSUserInterfaceItemIdentifier("liveSchedule")
+            box.font = .systemFont(ofSize:15,weight:.semibold)
+            box.frame=rect(42,139,300,24)
+            box.state = .off
+            let detail="从 LAPLACE 获取明前奶绿的直播排期，自动换算为当地时间。\n无需授权访问聊天窗口或系统日历。"
+            box.setAccessibilityHelp(detail)
+            calendarBox=box
+            canvas.addSubview(box)
+            label("需联网",rect(390,142,93,22),12.5,.medium,.secondaryLabelColor,.right)
+            label(detail,rect(62,169,421,47),13,.regular,.secondaryLabelColor)
+        } else {
+            reset("选择要接入的聊天","桌宠、日程和本地 Codex、Cowork 任务无需授权。")
+        }
+        if !available.isEmpty {
+            chatChoices(offset:offerCalendar ? 100 : 0)
+        } else {
+            label("随时可在「花店设置 → 花店日历」中调整同步和提醒。",rect(27,242,474,26),13,.medium,.secondaryLabelColor)
+        }
+        button(firstLaunch ? "暂时跳过" : "取消",23,113,#selector(finish),"\u{1b}")
+        action=button("申请权限",offerCalendar ? 310 : 342,offerCalendar ? 195 : 163,#selector(confirm),"\r")
+        update()
+    }
+    private func chatChoices(offset:CGFloat) {
+        let prompt=offerCalendar ? "聊天窗口权限  ·  选择要接入的客户端（可选）" : "需要显示普通聊天或云端任务时，勾选对应的 Mac 客户端。"
+        label(prompt,rect(26,135+offset,476,31),14,.medium)
         for (n,provider) in ChatAccess.clients.enumerated() {
-            let y=CGFloat(177+71*n)
+            let y=CGFloat(177+71*n)+offset
+            canvas.cards.append(rect(25,y,478,61))
             let installed=available.contains(provider)
             let box=NSButton(checkboxWithTitle:provider.appName,target:self,action:#selector(check(_:)))
             box.identifier=NSUserInterfaceItemIdentifier(provider.rawValue)
@@ -136,23 +175,36 @@ final class AccessGuide:NSObject,NSWindowDelegate {
             let state = !installed ? "未安装" : initial.contains(provider) ? "已启用" : "可选"
             label(state,rect(388,y+21,95,22),12.5,.medium,.secondaryLabelColor,.right)
         }
-        label("系统授权允许查看和控制所选 App。弹幕机仅在本机识别标题、会话链接和回复状态，不保存聊天正文，也不会替你发消息。",rect(27,329,474,54),13,.regular)
-        let tip=firstLaunch ? "以后可从「… → 聊天窗口权限」重新设置。" : "取消勾选可停止检测。撤销系统权限请前往「系统设置」。"
-        label(tip,rect(27,389,474,26),12.5,.medium,.secondaryLabelColor)
-        button(firstLaunch ? "暂时跳过" : "取消",23,113,#selector(finish),"\u{1b}")
-        action=button("申请权限",342,163,#selector(confirm),"\r")
-        update()
+        label("系统授权允许查看和控制所选 App。弹幕机仅在本机识别标题、会话链接和回复状态，不保存聊天正文，也不会替你发消息。",rect(27,329+offset,474,54),13,.regular)
+        let tip=offerCalendar ? "只用桌宠、日历和本地任务，可不选聊天客户端。" :
+            (firstLaunch ? "以后可从「… → 聊天窗口权限」重新设置。" : "取消勾选可停止检测。撤销系统权限请前往「系统设置」。")
+        label(tip,rect(27,389+offset,474,26),12.5,.medium,.secondaryLabelColor)
     }
+    @objc private func calendarChanged() {update()}
     @objc private func check(_ sender:NSButton) {
         guard let item=boxes.first(where:{$0.value===sender})?.key,available.contains(item) else {return}
         if sender.state == .on {selection.insert(item)} else {selection.remove(item)}
         update()
     }
     private func update() {
+        if let calendarBox {
+            let sync=calendarBox.state == .on
+            action?.isEnabled = sync || !selection.isEmpty
+            action?.title = selection.isEmpty ? (sync ? "开启同步" : "保存设置") :
+                (sync ? "开启同步并申请聊天权限" : "申请聊天权限")
+            return
+        }
         action?.title = selection.isEmpty && !initial.isEmpty ? "只用本地任务" : "申请权限"
         action?.isEnabled = !selection.isEmpty || !initial.isEmpty
     }
     @objc private func confirm() {
+        if offerCalendar {
+            if calendarBox?.state == .on {enableCalendar?()}
+            // Calendar-only setup ends here. Never invoke the chat callback
+            // with an empty selection, which would turn existing monitors off.
+            if selection.isEmpty {finish();return}
+            offerCalendar=false
+        }
         guard !selection.isEmpty else {
             if !initial.isEmpty {apply?([]);finish()}
             return

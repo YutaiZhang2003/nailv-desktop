@@ -15,7 +15,7 @@ struct LaplaceFeed {
         var request: URLRequest {
             var r = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
             r.httpShouldHandleCookies = false
-            r.setValue("Nailv-Desktop/1.7.3 (+https://github.com/YutaiZhang2003/nailv-desktop)", forHTTPHeaderField:"User-Agent")
+            r.setValue("Nailv-Desktop/1.7.4 (+https://github.com/YutaiZhang2003/nailv-desktop)", forHTTPHeaderField:"User-Agent")
             r.setValue(self == .api ? "application/json" : "text/plain",forHTTPHeaderField:"Accept")
             return r
         }
@@ -125,6 +125,8 @@ struct LaplaceFeed {
 }
 
 @MainActor final class LiveSchedule: ObservableObject {
+    private static let automaticKey = "liveSchedule.automatic"
+    private static let introKey = "liveSchedule.didOfferV1"
     private let prefs: UserDefaults
     private let diary: FlowerCalendar
     private let fetch: () async throws -> LaplaceFeed
@@ -143,7 +145,7 @@ struct LaplaceFeed {
         self.prefs = prefs
         self.diary = diary
         self.fetch = fetch
-        automatic = prefs.bool(forKey:"liveSchedule.automatic")
+        automatic = prefs.bool(forKey:Self.automaticKey)
         success = prefs.object(forKey:"liveSchedule.success") as? Date
         through = prefs.object(forKey:"liveSchedule.through") as? Date
         source = prefs.string(forKey:"liveSchedule.source").flatMap(LaplaceFeed.Source.init(rawValue:))
@@ -152,10 +154,16 @@ struct LaplaceFeed {
             retryAt = last.addingTimeInterval(60)
         }
     }
+    // An explicit on OR off from a previous release is already a decision.
+    // Skipping the guide records only that it was shown, never an opt-in.
+    var needsIntroduction:Bool {
+        !diary.readError && prefs.object(forKey:Self.automaticKey) == nil && !prefs.bool(forKey:Self.introKey)
+    }
+    func markIntroduced() { prefs.set(true,forKey:Self.introKey) }
     func setAutomatic(_ enabled:Bool) {
         guard enabled != automatic else { return }
         automatic = enabled
-        prefs.set(enabled,forKey:"liveSchedule.automatic")
+        prefs.set(enabled,forKey:Self.automaticKey)
         if !enabled && !manual { job?.cancel() }
         schedule()
     }

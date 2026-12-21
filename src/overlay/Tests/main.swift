@@ -100,6 +100,81 @@ func guideChecks() {
     button(change,"只用本地任务").performClick(nil)
     assert(requests.last?.isEmpty==true && closed==4)
     print("PASS   guide offer, skip, missing client, no implicit grant, one or both, retry, live status, local-only")
+
+    MainActor.assumeIsolated {
+        let title="每日同步直播日历"
+        let all:Set<TaskSource>=[.chat,.gpt]
+        var chatCalls=[Set<TaskSource>]()
+        @MainActor func inputs(previous:Bool?=nil)->LiveSchedule {
+            prefs.removePersistentDomain(forName:domain)
+            if let previous {prefs.set(previous,forKey:"liveSchedule.automatic")}
+            return LiveSchedule(prefs:prefs,diary:FlowerCalendar(prefs:prefs)) {
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+        @MainActor func offer(_ sync:LiveSchedule,_ clients:Set<TaskSource>,supported:Bool=true)->AccessGuide? {
+            let panel=ChatAccess.firstGuide(supported:supported,installed:clients,initial:[],prefs:prefs,live:sync)
+            panel?.apply={chatCalls.append($0)}
+            panel?.window.appearance=NSAppearance(named:.aqua)
+            return panel
+        }
+        for cancel in [true,false] {
+            let sync=inputs()
+            let g=offer(sync,all)!
+            assert(button(g,title).state == .off && !button(g,"保存设置").isEnabled)
+            button(g,title).performClick(nil)
+            assert(!sync.automatic && !sync.running && button(g,"开启同步").isEnabled)
+            if cancel { button(g,"暂时跳过").performClick(nil) } else { g.window.close() }
+            let restart=LiveSchedule(prefs:prefs,diary:FlowerCalendar(prefs:prefs))
+            assert(!restart.automatic && offer(restart,all)==nil && chatCalls.isEmpty)
+            assert(prefs.object(forKey:"liveSchedule.attempt")==nil)
+        }
+        for (installed,supported) in [(all,false),(Set<TaskSource>(),true),(all,true)] {
+            let sync=inputs()
+            let g=offer(sync,installed,supported:supported)!
+            let chats=supported && !installed.isEmpty
+            let buttons=g.window.contentView!.subviews.compactMap{$0 as? NSButton}
+            assert(buttons.contains{$0.title=="Claude"} == chats)
+            assert(prefs.bool(forKey:ChatAccess.introKey)==chats)
+            button(g,title).performClick(nil)
+            preview(g,chats ? "guide-welcome":"guide-calendar")
+            g.window.appearance=NSAppearance(named:.darkAqua)
+            preview(g,chats ? "guide-welcome-dark":"guide-calendar-dark")
+            button(g,"开启同步").performClick(nil)
+            assert(sync.automatic && sync.running && chatCalls.isEmpty && !g.requesting)
+            assert(prefs.object(forKey:"liveSchedule.attempt") != nil)
+            let reload=LiveSchedule(prefs:prefs,diary:FlowerCalendar(prefs:prefs))
+            assert(reload.automatic && offer(reload,installed,supported:supported)==nil)
+            if !chats {
+                let later=offer(reload,all)!
+                assert(button(later,"申请权限").isEnabled==false)
+                button(later,"暂时跳过").performClick(nil)
+                assert(reload.automatic)
+            }
+        }
+        for choice in [true,false] {
+            let sync=inputs(previous:choice)
+            prefs.set(true,forKey:ChatAccess.introKey)
+            assert(offer(sync,all)==nil && sync.automatic==choice)
+        }
+        for withCalendar in [false,true] {
+            let sync=inputs()
+            let g=offer(sync,all)!
+            button(g,title).performClick(nil)
+            if !withCalendar {button(g,title).performClick(nil)}
+            button(g,"Claude").performClick(nil)
+            if withCalendar {preview(g,"guide-combined")}
+            button(g,withCalendar ? "开启同步并申请聊天权限" : "申请聊天权限").performClick(nil)
+            assert(g.requesting && sync.automatic==withCalendar && chatCalls.last==[.chat])
+            preview(g,"guide-after-welcome")
+            button(g,"重新申请").performClick(nil)
+            button(g,"上一步").performClick(nil)
+            button(g,"取消").performClick(nil)
+            assert(sync.automatic==withCalendar)
+        }
+        assert(chatCalls==[[.chat],[.chat],[.chat],[.chat]])
+        print("PASS   independent calendar onboarding, offline skip/close, unsupported or absent clients, later chat, both, retry and upgrades")
+    }
 }
 guideChecks()
 

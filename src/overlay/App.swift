@@ -104,7 +104,7 @@ import AppKit
         } else {
           DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in
             guard let self else {return}
-            ChatAccess.present([self.chatGPT,self.windows],firstLaunch:true)
+            ChatAccess.present([self.chatGPT,self.windows],onLaunch:self.settings.live)
           }
         }
         sample()

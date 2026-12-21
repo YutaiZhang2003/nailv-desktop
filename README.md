@@ -2,9 +2,9 @@
 
 奶绿在桌面陪你工作。花店弹幕机把 Codex、ChatGPT、Claude 和 Cowork 放在同一块任务栏里，完成后会变成可点击的置顶 Super Chat。
 
-**[下载 Mac 版 v1.7.3 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.3/nailv-desktop-v1.7.3-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.3/nailv-desktop-v1.7.3-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.7.3)　·　[离线说明](Mac/使用说明.txt)
+**[下载 Mac 版 v1.7.4 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.7.4)　·　[离线说明](Mac/使用说明.txt)
 
-**v1.7.3 新增[花店日历](#花店日历)和[花店设置](#花店设置)。** 现在可以在月历上添加提醒，也可以同步奶绿的直播安排，开播时间会自动换算到 Mac 所在时区。右键奶绿即可设置登录启动和更新提示。这一版也修正了「花店足球解说员」抬手时手掌变大、前臂拉长的问题。
+**v1.7.4 首次启动就能选择是否同步奶绿的直播日历。** 只勾选「每日同步直播日历」并点「开启同步」，[花店日历](#花店日历)就会从 LAPLACE 获取排期，按 Mac 所在时区显示，到点由弹幕机提醒。无需安装聊天客户端或申请聊天窗口权限。
 
 右键奶绿，打开[「场景动作」](#日常动作与场景动作)，就能看她撑伞、浇花、打游戏或唱歌。
 
@@ -17,10 +17,24 @@
 需要 **Apple 芯片 Mac（M 系列）和 macOS 13 或以上**。桌宠和本地提醒可离线运行，无需另装 Live2D、Xcode、Node.js 或 Python，也无需为本应用配置 API Key。暂不提供 Intel、Windows 或手机端程序。
 
 1. 双击打开 DMG，将左侧的 **花店桌宠与弹幕机** 拖到右侧的 **Applications（应用程序）**。复制完成后推出磁盘映像。DMG 和备用 ZIP 都附有应用程序快捷方式和《使用说明.txt》。
-2. 从「应用程序」启动。菜单栏出现叶子和双气泡两个图标。若弹出「选择要接入的聊天」，按需勾选客户端，或点「暂时跳过」。
+2. 从「应用程序」启动，菜单栏会出现叶子和双气泡两个图标。在「欢迎来到花店」里按需选择功能，或点「暂时跳过」。
 3. 拖动奶绿摆好位置，单击看她摇头，按住 Option 单击眨眼，双击鼓脸。右键可选「场景动作」「原地小跳」「日常动作」「安静待机」等。弹幕机右上角的「…」可以打开快捷菜单。
 
 > **首次打开**　此版为本地临时签名，未经 Apple 公证。若提示无法验证开发者，请先核对来源和下方校验值。确认可信后，可按 [Apple 的官方说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」里为此应用选择「仍要打开」。如提示已损坏或包含恶意软件，请停止运行。
+
+### 首次设置
+
+<img src="docs/guide-welcome.png" width="528" alt="首次设置示例，只勾选每日同步直播日历，下方的 ChatGPT 和 Claude 均未勾选">
+
+| 想用的功能 | 首次启动时怎么选 |
+| --- | --- |
+| 只用桌宠、本地任务和自己的日程 | 点「暂时跳过」或关闭窗口。不会开启直播同步或申请聊天权限。 |
+| 接收奶绿的直播提醒 | 只勾选「每日同步直播日历」，点「开启同步」。需联网，无需登录、定位或访问 Apple 日历。 |
+| 同时查看普通聊天或云端 Cowork | 再勾选想接入的客户端，点「开启同步并申请聊天权限」。可按[聊天窗口授权](#聊天窗口授权)完成设置。 |
+
+图中演示的是只选日历的情况，**新安装时所有选项默认关闭**。没有可接入的客户端时，向导只显示直播日历选项。也可以只选聊天客户端，保持直播同步关闭。
+
+升级时会保留已有的同步选择。未选择过的用户会收到一次提示。跳过后，右键奶绿进入「花店设置 → 花店日历」，随时可以更改。
 
 ## 花店设置
 
@@ -77,9 +91,9 @@
 
 ## 聊天窗口授权
 
-**可选功能，需要 macOS 27.3 或以上**，并安装受支持的 ChatGPT（含 Codex）或 Claude 的 Mac 客户端。首次满足条件时，弹幕机会显示向导。没有安装的客户端会置灰。旧版系统或未安装任何受支持客户端时，直接使用本地模式。
+**可选功能，需要 macOS 27.3 或以上**，并安装受支持的 ChatGPT（含 Codex）或 Claude 的 Mac 客户端。首次满足条件时，弹幕机会显示聊天选项。没有安装的客户端会置灰。此限制只影响聊天窗口功能，直播日历仍可独立使用。
 
-1. **选客户端。** 在弹幕机右上角点「… → 聊天窗口权限」，或使用首次启动向导。勾选 ChatGPT、Claude 或两者，点「申请权限」。弹幕机会打开系统设置。
+1. **选客户端。** 在弹幕机右上角点「… → 聊天窗口权限」，勾选 ChatGPT、Claude 或两者，点「申请权限」。首次设置中只选聊天时，点「申请聊天权限」。弹幕机会打开系统设置。
 2. **找到花店弹幕机。** 在「系统设置 → 隐私与安全性 → 系统与 App 保护覆盖」中找到「花店弹幕机」。如果还没有这一项，点「＋ → 最近请求 → 花店弹幕机」。
 3. **限定范围和时长。** 点「选择 App」，只选刚才勾选的客户端。已添加过时，点「花店弹幕机」右侧的 ⓘ。想长期使用，可为每个客户端选择「随时」（At Any Time），也可保留「先询问」。如果只看到临时许可，可先确认，再回到 ⓘ 查看。[Apple 的分应用授权说明](https://support.apple.com/en-us/149699)
 4. **看连接状态。** 在已选客户端打开一个会话。向导显示「已连接」后点「完成」，再试一次新对话。弹幕机只跟踪新观察到的运行状态，不补发历史聊天。「已连接」代表当前可读取窗口，授权时长以系统设置为准。
@@ -160,10 +174,10 @@
 
 ## 校验与更新
 
-下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.3/nailv-desktop-v1.7.3-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.3/nailv-desktop-v1.7.3-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.3/nailv-desktop-v1.7.3-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
+下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
 
 ```sh
-shasum -a 256 -c nailv-desktop-v1.7.3-macOS-arm64.dmg.sha256
+shasum -a 256 -c nailv-desktop-v1.7.4-macOS-arm64.dmg.sha256
 ```
 
 **从旧版升级**　从菜单栏的叶子和双气泡分别退出桌宠和弹幕机。将新版拖到「应用程序」，选择「替换」，再从「应用程序」打开。原有公开版的本机偏好设置会保留。若聊天窗口连接提示需要授权，请在「花店设置 → 连接与授权」检查状态。
@@ -176,8 +190,8 @@ shasum -a 256 -c nailv-desktop-v1.7.3-macOS-arm64.dmg.sha256
 | --- | --- |
 | [Mac](Mac) | 可直接运行的应用与中文使用说明 |
 | [src/pet](src/pet) | 桌宠 2.6.2，Objective-C++、Metal、动作与交互测试 |
-| [src/overlay](src/overlay) | 弹幕机 1.12.1，SwiftUI、AppKit、SQLite、花店设置、本地日历、直播排期和微信接口 |
-| [src/launcher](src/launcher) | 组合启动器 1.7.3，管理系统登录项，依次打开两个组件并避免重复启动 |
+| [src/overlay](src/overlay) | 弹幕机 1.12.2，SwiftUI、AppKit、SQLite、花店设置、本地日历、直播排期和微信接口 |
+| [src/launcher](src/launcher) | 组合启动器 1.7.4，管理系统登录项，依次打开两个组件并避免重复启动 |
 
 仅重新编译才需要安装带 Swift 编译器和 macOS SDK 的 Xcode 命令行工具。在 Apple 芯片 Mac 上保留完整仓库，从根目录运行以下命令。
 

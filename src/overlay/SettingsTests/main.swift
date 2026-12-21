@@ -25,8 +25,9 @@ import SwiftUI
         prefs.register(defaults:["alpha":100, "retentionMinutes":5, "pinCompleted":true])
         let schedule = ReminderSchedule(prefs:prefs)
         let avatar = NSImage(contentsOfFile:"Portrait.png")
-        let installed = FlowerVersion("1.7.3")!
-        assert(installed == FlowerVersion("v1.7.3"))
+        let installed = FlowerVersion("1.7.4")!
+        assert(installed == FlowerVersion("v1.7.4"))
+        assert(installed > FlowerVersion("v1.7.3")!)
         assert(installed < FlowerVersion("1.10.0")!)
         assert(installed > FlowerVersion("v1.6.99")!)
         for bad in ["", "v", "v1.7", "1.7.", "1.7.3-beta", "v1.7.3/..", "v01.7.0", "1.2.3.4", "-1.2.3"] {

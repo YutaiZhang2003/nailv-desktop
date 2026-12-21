@@ -38,14 +38,38 @@ enum ChatAccess {
         NSWorkspace.shared.open(url)
     }
 
+    // The calendar works on every supported Mac, including machines without
+    // either chat client. Keep the two one-time offers independent.
+    @MainActor static func firstGuide(supported:Bool,installed:Set<TaskSource>,initial:Set<TaskSource>,
+                                      prefs:UserDefaults,live:LiveSchedule) -> AccessGuide? {
+        let chats=shouldOffer(supported:supported,installed:installed,prefs:prefs)
+        let calendar=live.needsIntroduction
+        guard chats || calendar else {return nil}
+        let controller=AccessGuide(available:chats ? installed : [],initial:chats ? initial : [],
+                                   firstLaunch:true,offerCalendar:calendar)
+        if calendar {
+            controller.enableCalendar={live.setAutomatic(true)}
+            live.markIntroduced()
+        }
+        if chats {prefs.set(true,forKey:introKey)}
+        return controller
+    }
+
     // Opening a guide or checking the installed apps never asks macOS for access.
     // Only a deliberate selection followed by the request button can do that.
-    static func present(_ monitors:[DesktopStatus],firstLaunch:Bool=false,suggested:TaskSource?=nil) {
+    @MainActor static func present(_ monitors:[DesktopStatus],onLaunch live:LiveSchedule?=nil,suggested:TaskSource?=nil) {
         if let guide {guide.raise();return}
         let prefs=UserDefaults.standard
         let present=Set(clients.filter{installed($0)})
-        if firstLaunch && !shouldOffer(supported:scoped,installed:present,prefs:prefs) {return}
-        guard scoped,!present.isEmpty else {
+        let initial=Set(monitors.filter{$0.enabled}.map(\.provider))
+        let controller:AccessGuide
+        if let live {
+            guard let first=firstGuide(supported:scoped,installed:present,initial:initial,prefs:prefs,live:live) else {return}
+            controller=first
+        } else if scoped && !present.isEmpty {
+            controller=AccessGuide(available:present,initial:initial,suggested:suggested,firstLaunch:false)
+            prefs.set(true,forKey:introKey)
+        } else {
             let alert=NSAlert()
             alert.messageText=scoped ? "没有找到聊天客户端" : "当前使用本地任务"
             alert.informativeText=scoped
@@ -56,8 +80,6 @@ enum ChatAccess {
             alert.runModal()
             return
         }
-        let initial=Set(monitors.filter{$0.enabled}.map(\.provider))
-        let controller=AccessGuide(available:present,initial:initial,suggested:suggested,firstLaunch:firstLaunch)
         controller.status={ app in
             guard let observer=monitors.first(where:{$0.provider==app}) else {return .off}
             return observer.status
@@ -78,7 +100,6 @@ enum ChatAccess {
         }
         controller.onClose={ guide=nil }
         guide=controller
-        prefs.set(true,forKey:introKey)
         controller.raise()
     }
 }
