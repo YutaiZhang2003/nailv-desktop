@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="明前奶绿的非官方 Mac 桌宠。点播 9 个日常动作和 9 个场景动作，用花店弹幕机追踪任务，在花店日历里同步直播与日程。">
+  <meta name="theme-color" content="#fffdf6">
+  <title>明前奶绿桌宠 · 奶绿花店</title>
+  <link rel="icon" href="assets/sprout.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/rounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/shop.webp" as="image">
+  <link rel="preload" href="assets/hello.webp" as="image">
+  <link rel="stylesheet" href="screen.css">
+  <script defer src="main.js"></script>
+  <script defer src="pet.js"></script>
+</head>
+<body>
+<svg class="library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="github" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.66 22.61c.58.11.8-.25.8-.56v-2.16c-3.24.7-3.94-1.39-3.94-1.39-.53-1.35-1.29-1.71-1.29-1.71-1.06-.72.08-.7.08-.7 1.17.08 1.79 1.2 1.79 1.2 1.04 1.79 2.73 1.27 3.4.98.11-.75.41-1.27.74-1.56-2.59-.29-5.31-1.29-5.31-5.74 0-1.27.45-2.3 1.2-3.12-.12-.29-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.19a11.31 11.31 0 0 1 5.82 0c2.22-1.5 3.2-1.19 3.2-1.19.64 1.6.24 2.79.12 3.08.75.82 1.2 1.85 1.2 3.12 0 4.46-2.73 5.44-5.32 5.73.42.36.79 1.07.79 2.16v3.2c0 .31.21.67.8.55A11.6 11.6 0 0 0 12 .7Z"/></symbol>
+  <symbol id="apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.05 12.54c-.03-2.86 2.34-4.25 2.45-4.32-1.34-1.95-3.42-2.22-4.15-2.24-1.74-.19-3.43 1.04-4.32 1.04-.91 0-2.28-1.02-3.75-1-1.89.03-3.66 1.12-4.63 2.82-2 3.46-.51 8.54 1.41 11.33.96 1.37 2.08 2.9 3.55 2.84 1.44-.06 1.97-.91 3.71-.91 1.72 0 2.22.91 3.72.88 1.54-.03 2.51-1.38 3.43-2.77 1.12-1.58 1.57-3.12 1.59-3.2-.04-.01-2.98-1.13-3.01-4.47ZM14.18 4.15C14.96 3.19 15.51 1.9 15.36.55c-1.14.05-2.58.79-3.4 1.73-.73.83-1.38 2.19-1.21 3.47 1.29.1 2.6-.65 3.43-1.6Z" transform="translate(1)"/></symbol>
+  <symbol id="teacup" viewBox="0 0 40 40"><g fill="none" stroke="#4f7342" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M27 17c13-5 14 10 1 10M4 34c7 1 21 1 29 0"/><path fill="#d6e8ab" d="M5 14v3c0 10 4 14 12 14 9 0 13-4 13-14v-3Z"/>
+    <path d="M11 10c-5-4 5-5 1-8M19 10c-4-4 5-5 2-8" stroke="#78a257"/>
+    <path d="M13 26c0-5 4-7 10-7-1 4-3 9-10 7Z" stroke="none" fill="#699344"/></g></symbol>
+  <symbol id="clapper" viewBox="0 0 40 40"><g fill="#f7dfb8" stroke="#966333" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m4 17-1.5-5.7A2.3 2.3 0 0 1 4 8.5L30 2q2-.4 2.5 1.5L34 9Z"/>
+    <path d="M9 7.4l5.6 6.6m4-9 5.6 6.6M4 17h31v15a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Z"/>
+    <path fill="#a7703c" stroke="none" d="M16.5 22q0-1.3 1.4-.7l7 4c.7.4.7 1.1 0 1.5l-7 4q-1.4.5-1.4-.7Z"/></g></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.86c0-1.53 1.64-2.45 2.94-1.67l11.24 6.85c1.47.87 1.47 3.03 0 3.9L9.44 20.8a1.94 1.94 0 0 1-2.94-1.67z"/></symbol>
+  <symbol id="note" viewBox="0 0 24 24"><path d="M9 17.3V6l11-3v12m0-8.6-11 3"/><ellipse cx="6" cy="18" rx="3" ry="2.5" transform="rotate(-20 6 18)" fill="currentColor"/><ellipse cx="17" cy="15" rx="3" ry="2.5" transform="rotate(-20 17 15)" fill="currentColor"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13m0-13-13 13"/></symbol>
+  <symbol id="bars" viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M20 12c.7-.9 1-2.7 1-4 0-3-3-5-8-5-4 0-6.2 1.1-7.5 3M3 20.5l.6-3.7a6 6 0 0 1-1.2-3.5C2.4 9.6 5.5 7 11 7s8.5 2.4 8.5 6.3S16 20 11 20c-1.5 0-3-.3-4-.7L3 20.5Z"/><path d="M7.6 13.5h.1m3.2 0h.1m3.1 0h.1" stroke-width="2.5"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-13.5 4h1m3.5 0h1m-5.5 3.5h1m3.5 0h1m3.5-3.5h.5"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h2m6 0h10M3 17h10m6 0h2"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+  <symbol id="spark" viewBox="0 0 28 34"><path d="M14 1C16.6 12.8 18.7 14.8 27 17C18.4 19 16.7 21 14 33 11.7 21 9.1 19.2 1 17 9.1 14.8 11.7 13 14 1Z" stroke-width="2.4" stroke-linejoin="round" fill="currentColor" stroke="#fffef1"/></symbol>
+  <symbol id="twig" viewBox="0 0 68 35"><path fill="#91b370" d="M62 29Q49 18 47 4Q59 5 62 29ZM48 23Q27 23 24 6Q42 7 48 23Z"/><path fill="#759853" d="M62 29Q43 20 31 32Q43 37 62 29ZM32 21Q18 14 5 23Q21 30 32 21Z"/><path d="M66 30Q46 23 19 22" stroke="#759853" stroke-width="2.1" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 22C-12 6 8-5 12 8c6-13 23-1 0 14Z"/></symbol>
+  <symbol id="leaf" viewBox="0 0 36 26"><path d="M1 24Q3 2 35 2C33 9 24 30 1 24Z" fill="#9dbf55"/><path d="M1 24Q13 11 31 5Q14 11 1 24" fill="#79953c"/><path d="M2 24Q16 8 31 5" stroke="#f7f5bf" fill="none" stroke-width="1.2"/></symbol>
+</svg>
+<a class="skip" href="#home">跳到正文</a>
+<header id="masthead">
+  <div class="head-wrap">
+    <a href="#home" class="brand"><img src="assets/sprout.svg" width="45" height="42" alt="">奶绿花店</a>
+    <nav aria-label="网站导航" id="main-nav">
+      <a href="#home" aria-current="location">首页</a>
+      <a href="#actions">动作图鉴</a>
+      <a href="#features">花店功能</a>
+      <a href="#install">安装指南</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <div class="head-tools">
+      <button type="button" class="music icon-button" aria-label="播放花店主题曲" title="播放花店主题曲" aria-pressed="false">
+        <svg class="icon" aria-hidden="true"><use href="#note"/></svg><span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </button>
+      <a class="github" href="https://github.com/YutaiZhang2003/nailv-desktop" target="_blank" rel="noopener" aria-label="在 GitHub 查看项目">
+        <svg class="icon" aria-hidden="true"><use href="#github"/></svg><span>GitHub</span>
+      </a>
+      <button type="button" class="menu icon-button" aria-label="打开导航" aria-expanded="false" aria-controls="main-nav"><svg class="icon" aria-hidden="true"><use href="#bars"/></svg></button>
+    </div>
+  </div>
+</header>
+<main>
+  <section id="home" class="hero" aria-labelledby="title">
+    <div class="hero-art" aria-hidden="true"><img src="assets/shop.webp" alt="" fetchpriority="high"></div>
+    <div class="hero-wrap">
+      <div class="pitch">
+        <div class="kicker" lang="en"><svg aria-hidden="true"><use href="#twig"/></svg>Mingqian Nailv<span></span></div>
+        <h1 id="title">明前奶绿<em>桌宠</em><svg class="buds" viewBox="0 0 50 44" aria-hidden="true"><path d="M23 40Q17 15 2 19Q1 34 23 40" fill="#a2bd4d"/><path d="M24 40Q23 9 48 5Q48 28 24 40Z" fill="#6d9a3d"/><path d="M24 40Q31 22 41 14" stroke="#bace69" fill="none" stroke-width="2.8" stroke-linecap="round"/></svg></h1>
+        <p>把奶绿的花店，搬到你的 Mac 桌面。<br>陪你工作，提醒日程，一起等奶姐开播。</p>
+        <div class="ctas">
+          <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 Mac 版</a>
+          <button class="btn secondary" type="button" id="watch" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>观看演示</button>
+        </div>
+        <div class="requirements"><b>v1.7.4</b><span>macOS 13 及以上</span><span>Apple 芯片</span></div>
+      </div>
+      <button type="button" id="mascot" aria-label="点一下奶绿，看看她的动作" title="戳戳奶绿">
+        <span class="ground"></span>
+        <img class="hello" width="792" height="1386" src="assets/hello.webp" alt="戴贝雷帽、披着格纹披肩的奶绿正向你挥手" fetchpriority="high">
+        <canvas aria-hidden="true" width="512" height="896"></canvas>
+        <span class="speech"><span id="line" aria-live="polite">欢迎光临～</span><svg aria-hidden="true"><use href="#heart"/></svg></span>
+        <span class="sparkles" aria-hidden="true"><svg><use href="#spark"/></svg><svg><use href="#spark"/></svg><svg><use href="#spark"/></svg></span>
+      </button>
+      <div class="leaves" aria-hidden="true"><svg><use href="#leaf"/></svg><svg><use href="#leaf"/></svg><svg><use href="#leaf"/></svg></div>
+    </div>
+    <svg class="wave" viewBox="0 0 1600 56" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14C172 51 287 45 473 26S778 15 966 35 1373 55 1600 11V56H0Z" fill="currentColor"/></svg>
+  </section>
+  <section class="section theater" id="actions" aria-labelledby="scene-title">
+    <div class="wrap">
+      <h2 class="ornament" id="scene-title"><svg aria-hidden="true"><use href="#twig"/></svg>奶绿的小剧场<svg aria-hidden="true"><use href="#twig"/></svg></h2>
+      <p class="sub"><span>右键奶绿，或点菜单栏的小叶子，</span><span>就能点播这 18 个动作。</span></p>
+      <section class="reel" id="daily" aria-labelledby="daily-title">
+        <div class="reel-head">
+          <h3 id="daily-title"><svg aria-hidden="true"><use href="#teacup"/></svg>日常动作</h3>
+          <p>喝口奶茶，偷偷打个盹。双击桌面上的奶绿，她还会鼓起脸。</p>
+          <button class="play-set" type="button" aria-haspopup="dialog" aria-label="连播日常动作，共38秒"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>连播 9 个<span>38 秒</span></button>
+        </div>
+        <div class="rail" aria-label="日常动作点播" role="group">
+          <button type="button" class="scene adjust" style="--paper:#e1f2df;--tint:#538550" data-index="0" data-story="两根手指把镜框轻轻一推，眼神又回到了你身上。" aria-label="播放轻推眼镜" aria-describedby="adjust-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/adjust.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">轻推眼镜</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="adjust-note">镜框又滑下来了</span></span>
+          </button>
+          <button type="button" class="scene milk" style="--paper:#ffedcf;--tint:#b97e39" data-index="2" data-story="双手捧起奶茶，闭上眼睛吸一口。你杯子里的茶也该续上了。" aria-label="播放喝奶茶" aria-describedby="milk-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/milk.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">喝奶茶</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="milk-note">先喝一口再开工</span></span>
+          </button>
+          <button type="button" class="scene doze" style="--paper:#e8e9ff;--tint:#837bbb" data-index="1" data-story="眼皮慢慢合上，脑袋跟着一点一点。等她再睁开眼，就当什么也没发生。" aria-label="播放打瞌睡" aria-describedby="doze-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/doze.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">打瞌睡</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="doze-note">就眯五分钟……</span></span>
+          </button>
+          <button type="button" class="scene candy" style="--paper:#ffeaef;--tint:#bb7383" data-index="3" data-story="奶绿把奶糖花捧到鼻尖，闭上眼睛，悄悄闻一闻。" aria-label="播放闻奶糖花" aria-describedby="candy-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/candy.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">闻奶糖花</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="candy-note">今天的花有点甜</span></span>
+          </button>
+          <button type="button" class="scene echo" style="--paper:#f5e8fa;--tint:#9963a9" data-index="8" data-story="「本质上来说」又飘上来了。奶绿鼓着脸，伸手把气泡一个一个戳破。" aria-label="播放不许复读！" aria-describedby="echo-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/echo.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">不许复读！</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="echo-note">本质上来说……</span></span>
+          </button>
+          <button type="button" class="scene think" style="--paper:#e1f0f6;--tint:#578a9e" data-index="4" data-story="手托着脸，眼睛往旁边一瞟。脑袋上悄悄冒出了一个小问号。" aria-label="播放托腮思考" aria-describedby="think-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/think.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">托腮思考</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="think-note">刚才想到哪儿了？</span></span>
+          </button>
+          <button type="button" class="scene blush" style="--paper:#ffeadc;--tint:#ba764d" data-index="5" data-story="眉毛一皱，脸颊就鼓了起来。在 Mac 桌面上双击奶绿，也能看到这个表情。" aria-label="播放鼓脸生气" aria-describedby="blush-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/blush.webp" alt="" width="368" height="644" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">鼓脸生气</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="blush-note">再戳就要生气啦</span></span>
+          </button>
+          <button type="button" class="scene hello" style="--paper:#e8f1d9;--tint:#70964e" data-index="6" data-story="抬起手，朝你挥一挥，再眨一下眼。欢迎光临今天的花店！" aria-label="播放挥手打招呼" aria-describedby="hello-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/hello.webp" alt="" width="792" height="1386" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">挥手打招呼</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="hello-note">欢迎光临～</span></span>
+          </button>
+          <button type="button" class="scene polish" style="--paper:#e2f3ed;--tint:#458977" data-index="7" data-story="摘下眼镜，拿出薄荷绿的眼镜布。两片镜片都擦亮了，才重新戴好。" aria-label="播放擦眼镜" aria-describedby="polish-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/polish.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">擦眼镜</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="polish-note">两边都要擦干净</span></span>
+          </button>
+        </div>
+        <div class="pagination" aria-label="浏览日常动作" role="group"></div>
+      </section>
+      <section class="reel" id="scenes" aria-labelledby="scenes-title">
+        <div class="reel-head">
+          <h3 id="scenes-title"><svg aria-hidden="true"><use href="#clapper"/></svg>场景动作</h3>
+          <p>出门撑伞，回店浇花，晚上还有歌回。你认得哪几个梗？</p>
+          <button class="play-set" type="button" aria-haspopup="dialog" aria-label="连播场景动作，共71秒"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>连播 9 幕<span>71 秒</span></button>
+        </div>
+        <div class="rail" aria-label="场景动作点播" role="group">
+          <button type="button" class="scene rain" style="--paper:#e4f4fb;--tint:#668fae" data-index="0" data-story="便利店门口出现了一把透明伞。看她抬手撑开，雨珠顺着伞骨滑了下来。" aria-label="播放透明雨伞" aria-describedby="rain-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/rain.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">透明雨伞</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="rain-note">这是谁的伞？</span></span>
+          </button>
+          <button type="button" class="scene lilies" style="--paper:#e7f3dc;--tint:#6e9750" data-index="1" data-story="扶好壶嘴，给窗边的百合浇点水。最后一朵花也开了。" aria-label="播放花店浇花" aria-describedby="lilies-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/lilies.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">花店浇花</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="lilies-note">等最后一朵百合开</span></span>
+          </button>
+          <button type="button" class="scene gaming" style="--paper:#fbead8;--tint:#bd854d" data-index="2" data-story="一手按键，一手握着鼠标。等她打完这局，桌面上会多出什么？" aria-label="播放打游戏" aria-describedby="gaming-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/gaming.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">打游戏</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="gaming-note">这局赢了就睡</span></span>
+          </button>
+          <button type="button" class="scene concert" style="--paper:#fde4eb;--tint:#c07487" data-index="3" data-story="灯光亮起，奶绿举起麦克风。留意她唱完一句、垂下眼睛换气的那一瞬。" aria-label="播放歌回现场" aria-describedby="concert-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/concert.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">歌回现场</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="concert-note">下一首想听什么？</span></span>
+          </button>
+          <button type="button" class="scene sparks" style="--paper:#eae9ff;--tint:#8777b7" data-index="4" data-story="奶绿和莉莉丝的合照随烟花升空。奶绿合掌许愿，金色的火星在夜空里拼出「卡绿」。" aria-label="播放卡绿烟花" aria-describedby="sparks-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/sparks.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">卡绿烟花</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="sparks-note">许个愿吧</span></span>
+          </button>
+          <button type="button" class="scene fitness" style="--paper:#fbefd1;--tint:#bc8439" data-index="5" data-story="戴好发带，挤压三次健身环。好，接下来是坐着休息。" aria-label="播放健身环" aria-describedby="fitness-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/fitness.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">健身环</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="fitness-note">再挤一下就好</span></span>
+          </button>
+          <button type="button" class="scene soccer" style="--paper:#e0f0ed;--tint:#458b7f" data-index="6" data-story="扶好耳麦，握拳，准备起跳庆祝！等等，球撞上门柱了？" aria-label="播放足球解说" aria-describedby="soccer-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/soccer.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">足球解说</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="soccer-note">进了！……没进？</span></span>
+          </button>
+          <button type="button" class="scene reading" style="--paper:#f7e9dd;--tint:#ac724b" data-index="7" data-story="奶绿翻了几页《奶典》，突然合上书挡住脸。过了一会儿，她又忍不住偷看一眼。" aria-label="播放翻阅奶典" aria-describedby="reading-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/reading.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">翻阅奶典</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="reading-note">这真是我说的？</span></span>
+          </button>
+          <button type="button" class="scene message" style="--paper:#f4e6fa;--tint:#a56aac" data-index="8" data-story="莉莉丝发来一句「挺好的」。奶绿盯着手机，笑容一点一点地凝固了。" aria-label="播放挺好的" aria-describedby="message-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/message.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">挺好的</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="message-note">怎么只有三个字</span></span>
+          </button>
+        </div>
+        <div class="pagination" aria-label="浏览场景动作" role="group"></div>
+      </section>
+    </div>
+  </section>
+  <section class="features section" id="features" aria-labelledby="features-title">
+    <div class="wrap feature-grid">
+      <div class="feature-copy">
+        <h2 id="features-title">花店小帮手<svg aria-hidden="true"><use href="#twig"/></svg></h2>
+        <div class="options">
+          <div class="feature">
+            <h3><button data-shot="chat-bridge" type="button" aria-expanded="true" aria-controls="description-chat"><svg class="icon" aria-hidden="true"><use href="#chat"/></svg>花店弹幕机</button></h3>
+            <p id="description-chat">在同一块任务栏里查看 Codex、ChatGPT、Claude 和 Cowork 的进度。完成卡默认置顶 5 分钟，点一下就能回到会话。</p>
+          </div>
+          <div class="feature">
+            <h3><button data-shot="calendar" type="button" aria-expanded="false" aria-controls="description-calendar"><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg>花店日历</button></h3>
+            <p id="description-calendar" hidden>选个日期，写下自己的安排。还可以打开「每日同步直播日历」，从 LAPLACE 获取奶绿的直播排期，按你所在的时区提醒。</p>
+          </div>
+          <div class="feature">
+            <h3><button data-shot="settings" type="button" aria-expanded="false" aria-controls="description-settings"><svg class="icon" aria-hidden="true"><use href="#tune"/></svg>花店设置</button></h3>
+            <p id="description-settings" hidden>调节奶绿的大小、视线和待机动作，选好完成卡的保留时间。希望她每天准时报到？勾选「登录 Mac 时启动」就好。</p>
+          </div>
+        </div>
+      </div>
+      <button class="visual" type="button" aria-label="放大花店弹幕机示例" aria-haspopup="dialog" data-state="chat-bridge">
+        <img src="assets/blush.webp" width="368" height="644" alt="" class="mini" loading="lazy">
+        <img src="assets/chat-bridge.png" alt="花店弹幕机中的示例任务和两张置顶完成卡" class="shot" loading="lazy">
+        <span class="zoom"><svg class="icon" aria-hidden="true"><use href="#zoom"/></svg></span>
+      </button>
+    </div>
+  </section>
+  <section id="install" class="section install" aria-labelledby="install-title">
+    <div class="wrap">
+      <h2 class="ornament" id="install-title"><svg aria-hidden="true"><use href="#twig"/></svg>把奶绿带回家<svg aria-hidden="true"><use href="#twig"/></svg></h2>
+      <p class="sub">适用于搭载 Apple 芯片的 Mac，需 macOS 13 或更高版本。</p>
+      <div class="install-grid">
+        <div class="steps">
+          <ol>
+            <li><h3>下载并拖入「应用程序」</h3><p>打开 DMG，把「花店桌宠与弹幕机」拖到右侧的 Applications 文件夹，复制完成后推出磁盘映像。</p></li>
+            <li><h3>按需开启提醒和聊天连接</h3><p>从「应用程序」启动。在欢迎窗口勾选想用的功能。只想让奶绿陪你，就点「暂时跳过」。</p></li>
+            <li><h3>给奶绿挑个位置</h3><p>把她拖到桌面一角，单击摇头，双击鼓脸。右键可选「日常动作」和「场景动作」，也能一口气看完九幕小剧场。</p></li>
+          </ol>
+        </div>
+        <div class="get">
+          <button class="screenshot-btn" type="button" aria-label="放大首次设置示例" aria-haspopup="dialog"><img src="assets/guide-welcome.png" alt="首次设置示例，可单独开通直播同步" loading="lazy"><span class="zoom"><svg class="icon" aria-hidden="true"><use href="#zoom"/></svg></span></button>
+          <div class="downloads">
+            <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 v1.7.4</a>
+            <a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.zip">备用 ZIP</a>
+          </div>
+        </div>
+      </div>
+      <div class="verification">
+        <span>此版本未经 Apple 公证，安装前请核对来源和<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.7.4" target="_blank" rel="noopener">校验文件</a>。</span>
+        <button id="copy" class="copy" type="button" data-hash="46964c570d6918e89146a4616600856bdab370e3936691bfed12e23a11bd83b4"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>复制 DMG 校验值</span></button>
+        <code hidden id="hash"></code>
+      </div>
+    </div>
+  </section>
+  <section id="faq" class="section faq" aria-labelledby="faq-title">
+    <div class="wrap">
+       <h2 id="faq-title" class="ornament"><svg aria-hidden="true"><use href="#twig"/></svg>常见问题<svg aria-hidden="true"><use href="#twig"/></svg></h2>
+       <details><summary>Windows、Intel Mac 或手机能用吗？</summary><p>目前桌宠应用仅支持 Apple M 系列芯片的 Mac。手机或其他电脑可以在这个网页上和奶绿互动、看演示。桌面程序无需另装 Live2D，也无需配置 API Key。</p></details>
+       <details><summary>首次打开提示无法验证开发者怎么办？</summary><p>这是本地临时签名的应用。请先核对 GitHub 发布页上的 SHA-256 校验值。确认来源可信后，按照 <a class="textlink" target="_blank" rel="noopener" href="https://support.apple.com/zh-cn/102445">Apple 的指引</a>处理。如果系统提示应用已损坏或包含恶意软件，请停止运行。</p></details>
+       <details><summary>怎么让奶绿自己做动作？</summary><p>右键奶绿，选「自然待机」，勾选「待机时随机做动作」。想偶尔看看小剧场，可以再到「场景动作」里勾选「待机时偶尔进入场景」。这样每做两三个日常动作，奶绿就会随机演一幕。若 Mac 开启了「减弱动态效果」，场景需要手动点播。</p></details>
+       <details><summary>聊天功能要哪些权限？</summary><p>桌宠、本地日程、Codex 和本地 Cowork 可跳过窗口授权。普通聊天和云端 Cowork 需要 macOS 27.3 或以上，并在向导中单独授权相应的 Mac 客户端。弹幕机在本机识别会话标题、链接和回复状态，不保存聊天正文。<a class="textlink" target="_blank" rel="noopener" href="https://github.com/YutaiZhang2003/nailv-desktop#聊天窗口授权">查看授权步骤</a></p></details>
+       <details><summary>怎样收到奶绿的开播提醒？</summary><p>右键奶绿，进入「花店设置」里的「花店日历」，打开默认关闭的「每日同步直播日历」。联网后可以立即同步，也可以等本地零点自动同步。点选场次可调整提醒时间。提醒时 Mac 需要保持唤醒，弹幕机也要在运行。</p></details>
+       <details><summary>更新会保留我的设置吗？</summary><p>从菜单栏分别退出桌宠和弹幕机，再将新版拖到「应用程序」并选择「替换」。公开版升级会保留原有偏好。也可以在「花店设置」的「通用」页开启自动检查更新。</p></details>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <div><a class="brand" href="#home"><img src="assets/sprout.svg" width="36" height="34" alt="">奶绿花店</a>
+    <p>明前奶绿的非官方同人作品，角色与原有美术设计归各自权利人所有。</p></div>
+    <div class="footer-nav">
+      <a href="https://github.com/YutaiZhang2003/nailv-desktop" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/YutaiZhang2003/nailv-desktop/issues" target="_blank" rel="noopener">反馈问题</a>
+      <a href="https://laplace.live/" target="_blank" rel="noopener">LAPLACE</a>
+    </div>
+  </div>
+</footer>
+<dialog id="viewer" aria-labelledby="media-title" aria-describedby="media-desc">
+  <div class="viewer-shell">
+    <header class="viewer-top"><h2 id="media-title" aria-live="polite">桌宠演示</h2><button aria-label="关闭预览" class="icon-button close" type="button" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></header>
+    <div class="present">
+      <video id="player" playsinline controls preload="none" hidden></video>
+      <img id="lightbox" alt="" hidden>
+    </div>
+    <p id="media-desc"></p>
+    <div id="scene-controls" hidden><button type="button" class="small-btn" id="prev">上一幕</button><span id="counter"></span><button type="button" class="small-btn" id="next">下一幕</button></div>
+  </div>
+</dialog>
+<div class="toast" role="status" hidden></div>
+<audio id="music" src="assets/together.m4a" preload="none" loop></audio>
+<audio id="bell" src="assets/bell.m4a" preload="none"></audio>
+</body>
+</html>
