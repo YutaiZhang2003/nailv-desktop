@@ -17,6 +17,7 @@ struct CalendarZoneLabel: View {
 struct FlowerCalendarView: View {
     @ObservedObject var model: FlowerSettings
     @ObservedObject var diary: FlowerCalendar
+    var allowLiveSync = true
     @State private var editor: FlowerEvent?
     private var cal: Calendar { FlowerCalendar.calendar }
     private let week = ["一","二","三","四","五","六","日"]
@@ -30,7 +31,7 @@ struct FlowerCalendarView: View {
     }
     private var agenda: [Entry] {
         var list = diary.events(on:diary.selected).map {
-            Entry(id:$0.id.uuidString,date:$0.start,title:$0.title,note:($0.isLive ? "直播 · " : "")+$0.status,item:$0)
+            Entry(id:$0.id.uuidString,date:$0.start,title:$0.title,note:($0.isLive ? "直播 · " : $0.recurrenceNote+FlowerEvent.length($0.minutes)+" · ")+$0.status,item:$0)
         }
         for rule in model.schedule.rules where rule.runs(on:diary.selected) {
             list.append(Entry(id:rule.activity.rawValue,date:rule.scheduled(on:diary.selected),
@@ -59,7 +60,7 @@ struct FlowerCalendarView: View {
                 month
                 day
             }.frame(height:341)
-            LiveControls(sync:model.live,diary:diary)
+            if allowLiveSync { LiveControls(sync:model.live,diary:diary) }
         }
         .sheet(item:$editor) { item in
             EventEditor(diary:diary,draft:item,preview:{ model.change(.previewEvent($0)) })
@@ -67,9 +68,9 @@ struct FlowerCalendarView: View {
     }
 
     private var month: some View {
-        let dots = Set(diary.events.filter { !$0.isLive }.map { cal.startOfDay(for:$0.start) })
-        let live = Set(diary.events.filter(\.isLive).map { cal.startOfDay(for:$0.start) })
         let days = FlowerCalendar.days(containing:diary.selected)
+        let dots = Set(days.filter { day in diary.events.contains { !$0.isLive && $0.instance(on:day,cal:cal) != nil } })
+        let live = Set(diary.events.filter(\.isLive).map { cal.startOfDay(for:$0.start) })
         return VStack(spacing:0) {
             HStack(spacing:0) {
                 ForEach(week,id:\.self) { name in
@@ -243,11 +244,121 @@ struct EventEditor: View {
     @State private var failed = false
     @Environment(\.dismiss) private var dismiss
     @FocusState private var typing: Bool
-    private var existing: Bool { diary.events.contains { $0.id == draft.id } }
-    private var valid: Bool { !FlowerEvent.normalized(draft.title).isEmpty && draft.title.count <= 60 }
+    @State private var original: FlowerEvent?
+    @State private var kind:FlowerRepeat.Kind?
+    @State private var weekly:Set<Int>
+    @State private var whole=false
+    @State private var limited:Bool
+    @State private var end:Date
+    init(diary:FlowerCalendar, draft:FlowerEvent, preview:@escaping (FlowerEvent)->Void) {
+        self.diary=diary
+        _draft=State(initialValue:draft)
+        _original=State(initialValue:diary.events.contains(where:{$0.id==draft.id}) ? draft:nil)
+        _kind=State(initialValue:draft.recurrence?.kind)
+        _weekly=State(initialValue:Set(draft.recurrence?.weekdays ?? []))
+        _limited=State(initialValue:draft.recurrence?.until != nil)
+        _end=State(initialValue:draft.recurrence?.until?.date() ?? FlowerCalendar.calendar.date(byAdding:.month,value:3,to:draft.start)!)
+        self.preview=preview
+    }
+    private var existing:Bool { original != nil }
+    private var changed:Bool { original.map { !diary.isCurrent($0) } ?? false }
+    private var single:Bool { original?.recurrence != nil && !whole }
+    private var updated:FlowerEvent {
+        var copy=draft
+        copy.recurrence=nil
+        if let kind,!draft.isLive,!single {
+            copy.recurrence=FlowerRepeat(kind,start:draft.start,weekdays:Array(weekly),until:limited ? GardenDay(end):nil)
+        }
+        return copy
+    }
+    private var valid: Bool {
+        guard !FlowerEvent.normalized(draft.title).isEmpty && draft.title.count<=60 else {return false}
+        if let rule=updated.recurrence {
+            if rule.kind == .weekly && weekly.isEmpty {return false}
+            return rule.valid && rule.first(onOrAfter:FlowerCalendar.calendar.startOfDay(for:draft.start)) != nil
+        }
+        return true
+    }
+    private func save() {
+        if single,let original {
+            if original==draft || diary.except(original,replacement:updated) {dismiss()} else {failed=true}
+        } else if diary.save(updated,replacing:original) { dismiss() } else {failed=true}
+    }
+    @ViewBuilder private var repeatControls:some View {
+        if !draft.isLive && !single {
+            HStack {
+                Label("重复",systemImage:"repeat")
+                Spacer()
+                Picker("重复",selection:$kind) {
+                    if original?.recurrence == nil {Text("不重复").tag(nil as FlowerRepeat.Kind?)}
+                    ForEach(FlowerRepeat.Kind.allCases) { item in
+                        Text(item.rawValue).tag(Optional(item))
+                    }
+                }.labelsHidden().frame(width:161).onChange(of:kind) { value in
+                    if value == .weekly && weekly.isEmpty { weekly=[FlowerRepeat.weekday(draft.start,FlowerCalendar.calendar)] }
+                }
+            }
+            if kind == .weekly {
+                HStack {
+                    ForEach(1...7,id:\.self) { day in
+                        Button {
+                            if weekly.contains(day) {weekly.remove(day)} else {weekly.insert(day)}
+                        } label:{
+                            Text(FlowerRepeat.names[day-1]).font(.system(size:13,weight:.medium))
+                                .frame(maxWidth:.infinity).frame(height:30)
+                                .foregroundColor(weekly.contains(day) ? .white:.moss)
+                                .background(weekly.contains(day) ? Color.tintLeaf:Color.sidebar,in:Capsule())
+                        }.buttonStyle(.plain).accessibilityLabel("周"+FlowerRepeat.names[day-1])
+                            .accessibilityAddTraits(weekly.contains(day) ? .isSelected:[])
+                    }
+                }
+            }
+            if kind != nil {
+                HStack {
+                    Toggle("设置结束日期",isOn:$limited)
+                    Spacer()
+                    if limited {
+                        DatePicker("结束日期",selection:$end,displayedComponents:.date).labelsHidden().datePickerStyle(.field)
+                    } else {Text("一直重复").foregroundColor(.muted)}
+                }
+            }
+        }
+    }
+    private var suggestions: some View {
+        HStack(spacing:8) {
+            ForEach(DayPreset.suggestions) { preset in
+                Button {
+                    preset.apply(to:&draft)
+                    typing = false
+                } label: {
+                    VStack(spacing:4) {
+                        Label(preset.title,systemImage:preset.symbol).font(.system(size:13,weight:.medium))
+                        Text(preset.clock).font(.system(size:12)).monospacedDigit().foregroundColor(.muted)
+                    }
+                    .frame(maxWidth:.infinity).padding(.vertical,8)
+                    .background(Color.sidebar,in:RoundedRectangle(cornerRadius:10))
+                    .contentShape(Rectangle())
+                }.buttonStyle(.plain).foregroundColor(.moss)
+                 .help("填入\(preset.title)和时间，保存前可以修改")
+            }
+        }
+    }
     private var timing: String {
+        if changed { return "这条日程已变更，请关闭后重新打开。" }
         if draft.isLive && !existing { return "排期已变更，请关闭后重新选择直播。" }
         if draft.isLive && draft.start < Date() { return "已过预定开播时间，不会补发提醒。" }
+        if let rule=updated.recurrence {
+            if rule.kind == .weekly && weekly.isEmpty {return "请至少选择一个星期。"}
+            if !valid {return "请检查日程名称、开始和结束日期。"}
+            let after=Date().addingTimeInterval(Double(max(0,draft.lead))*60)
+            let dates=rule.first(onOrAfter:after,skipping:draft.skippedDays)
+            let next=dates.map { d in
+                let g=GardenDay(d)
+                return "\(g.month) 月 \(g.day) 日 "+ReminderSchedule.clock(d)
+            } ?? "无后续日期"
+            return rule.summary+" · "+(dates == nil ? next : "下次 "+next)
+        }
+        if single {return "修改只影响当前日期。其他日期仍按原规则重复。"}
         if draft.lead < 0 { return "只在日历中保留，不弹出提醒。" }
         let now = Date()
         if let stored = diary.events.first(where: { $0.id == draft.id }),
@@ -259,14 +370,28 @@ struct EventEditor: View {
         return "\(parts.month!) 月 \(parts.day!) 日 \(ReminderSchedule.clock(draft.planned)) 在弹幕机提醒。"
     }
     var body: some View {
-        VStack(alignment:.leading,spacing:16) {
+        VStack(alignment:.leading,spacing:13) {
             Label(draft.isLive ? "明前奶绿 · 直播安排" : existing ? "编辑日程" : "添加日程",systemImage:draft.isLive ? "dot.radiowaves.left.and.right" : "calendar")
                 .font(.system(size:19,weight:.bold)).foregroundColor(.moss)
+            if let old=original,let rule=old.recurrence {
+                Picker("修改范围",selection:$whole) {
+                    Text("仅这次").tag(false)
+                    Text("整组").tag(true)
+                }.pickerStyle(.segmented)
+                .onChange(of:whole) { all in
+                    let cal=FlowerCalendar.calendar
+                    let target=all ? rule.anchor.date(in:cal) ?? old.start : old.start
+                    draft.start=cal.date(bySettingHour:cal.component(.hour,from:draft.start),minute:cal.component(.minute,from:draft.start),second:0,of:target) ?? target
+                }
+            }
             if draft.isLive {
                 Text(draft.title).font(.system(size:16,weight:.medium)).fixedSize(horizontal:false,vertical:true)
             } else {
-                TextField("日程名称",text:$draft.title).textFieldStyle(.roundedBorder)
-                    .controlSize(.large).focused($typing)
+                VStack(spacing:10) {
+                    if !existing { suggestions }
+                    TextField("日程名称",text:$draft.title).textFieldStyle(.roundedBorder)
+                        .controlSize(.large).focused($typing)
+                }
             }
             HStack {
                 Text(draft.isLive ? "开播时间（Mac 本地时间）" : "开始时间")
@@ -278,6 +403,21 @@ struct EventEditor: View {
                         .labelsHidden().datePickerStyle(.field).environment(\.timeZone,FlowerCalendar.calendar.timeZone)
                 }
             }
+            if !draft.isLive {
+                HStack {
+                    Text("占用时长")
+                    Spacer()
+                    Menu {
+                        ForEach([15,30,45,60,90,120,150,180,240,360,480],id:\.self) { n in
+                            Button(FlowerEvent.length(n)) { draft.durationMinutes=n }
+                        }
+                    } label: { Text(FlowerEvent.length(draft.minutes)) }
+                    .frame(width:131).accessibilityLabel("占用时长")
+                    Stepper("调整时长",value:Binding(get:{draft.minutes},set:{draft.durationMinutes=$0}),in:1...1440,step:5)
+                        .labelsHidden()
+                }.help("排程会留出这段时间。旧日程默认为 1 小时，调整时长不会改变提醒时间。")
+            }
+            repeatControls
             HStack {
                 Text("弹幕提醒")
                 Spacer()
@@ -292,27 +432,31 @@ struct EventEditor: View {
             HStack {
                 if draft.isLive {
                     Link("直播间 ↗",destination:LaplaceFeed.room).foregroundColor(.moss)
-                } else if existing {
-                    Button("删除",role:.destructive) { deleting = true }
+                } else if existing && !changed {
+                    Button(single ? "跳过本次":whole ? "删除整组":"删除",role:.destructive) { deleting = true }
                 }
-                Button("预览") { preview(draft) }.disabled(!valid)
+                Button("预览") {
+                    let item=updated
+                    let first=FlowerCalendar.calendar.startOfDay(for:draft.start)
+                    preview(item.firstInstance(from:max(first,Date())) ?? item.firstInstance(from:first) ?? item)
+                }.disabled(!valid || changed)
                 Spacer()
-                if draft.isLive && (!existing || draft.start <= Date()) {
+                if changed || (draft.isLive && (!existing || draft.start <= Date())) {
                     Button("关闭") { dismiss() }.keyboardShortcut(.defaultAction)
                 } else {
                     Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-                    Button("保存") {
-                        if diary.save(draft) { dismiss() } else { failed = true }
-                    }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!valid)
+                    Button("保存") { save() }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(!valid)
                 }
             }
         }.padding(24).frame(width:423).background(Color.paper).tint(.tintLeaf)
             .environment(\.locale,Locale(identifier:"zh_CN"))
             .onAppear { typing = !draft.isLive }
-            .alert("删除这条日程？",isPresented:$deleting) {
+            .alert(single ? "跳过这次日程？":whole ? "删除整组重复日程？":"删除这条日程？",isPresented:$deleting) {
                 Button("取消",role:.cancel) {}
-                Button("删除",role:.destructive) { diary.remove(draft.id); dismiss() }
-            } message: { Text("这条日程和它的提醒将一起移除。") }
+                Button(single ? "跳过":"删除",role:.destructive) {
+                    if let original, single ? diary.except(original) : diary.remove(draft.id,matching:original) { dismiss() } else { failed=true }
+                }
+            } message: { Text(single ? "其他日期不受影响。":whole ? "这条规则生成的所有日程都会移除。":"这条日程和它的提醒将一起移除。") }
             .alert("暂时无法保存日程",isPresented:$failed) { Button("知道了") {} }
     }
 }

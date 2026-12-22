@@ -12,6 +12,10 @@
 		<data>
 		F6vlBFbzXszbnA1ALVLYT+0gGw4=
 		</data>
+		<key>Resources/Welcome.mov</key>
+		<data>
+		j79Nqr39kZJkVJ+YpZPFAN0IWvQ=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -27,6 +31,13 @@
 			<key>hash2</key>
 			<data>
 			LmjbAW8PLJxDGHo+3t3Gylj1BuPIi6nPZ9YKQrJIGNY=
+			</data>
+		</dict>
+		<key>Resources/Welcome.mov</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			RxGqGYaJuckhpj0/e+z9BqFfgQdO38vutpS4T0savOo=
 			</data>
 		</dict>
 	</dict>

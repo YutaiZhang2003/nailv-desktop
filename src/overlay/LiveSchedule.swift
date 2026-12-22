@@ -15,7 +15,7 @@ struct LaplaceFeed {
         var request: URLRequest {
             var r = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:12)
             r.httpShouldHandleCookies = false
-            r.setValue("Nailv-Desktop/1.7.4 (+https://github.com/YutaiZhang2003/nailv-desktop)", forHTTPHeaderField:"User-Agent")
+            r.setValue("Nailv-Desktop/2.0.0 (+https://github.com/YutaiZhang2003/nailv-desktop)", forHTTPHeaderField:"User-Agent")
             r.setValue(self == .api ? "application/json" : "text/plain",forHTTPHeaderField:"Accept")
             return r
         }

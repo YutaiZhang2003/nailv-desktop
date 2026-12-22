@@ -21,10 +21,13 @@ int main(int argc,char**argv){
    static_assert(sizeof(modes)/sizeof(*modes)==int(Scene::None));
    Scene single=Scene::None;
    if(argc>5)for(int k=0;k<int(Scene::None);k++)if(!strcmp(argv[5],modes[k]))single=Scene(k);
+   bool desk=argc>5&&(!strcmp(argv[5],"notebook")||!strcmp(argv[5],"phone"));
+   if(desk)single=!strcmp(argv[5],"phone")?Scene::Reply:Scene::Book;
    bool tour=single!=Scene::None||(argc>5&&(!strcmp(argv[5],"scenes")||!strcmp(argv[5],"scenes-alpha")));
    int stride=argc>6?std::max(1,atoi(argv[6])):1;
    ScenePlayer scenes;
-   if(tour)scenes.begin(single==Scene::None?Scene::Rain:single,single==Scene::None);
+   if(desk)scenes.deskCue(single);
+   else if(tour)scenes.begin(single==Scene::None?Scene::Rain:single,single==Scene::None);
    int sequence=0,startFrame=0;
    ActionPlayer actions;
    HopPlayer hop;

@@ -715,7 +715,7 @@ struct Stage {
    const double lean=atan2(axis.y,axis.x);
    auto head=[&](Pt v){return bridge+v.turn(lean)*z;};
    // Widen the lids inside the rim, leaving the lenses and frame fixed.
-   if(s.id==Scene::Book){
+   if(s.id==Scene::Book&&!s.desk){
      const double open=act::notice(t)*s.alpha;
      for(int side:{0,1}){
        const auto eye=head({side?72.:-72.,-2});
@@ -823,7 +823,7 @@ struct Stage {
 
    }else if(s.id==Scene::Book){
      const double shut=1.-raised*(1.-act::shut(t)),open=1.-shut,hide=act::hide(t),peek=act::peek(t);
-     const double hit=beat(t-4.61,.094),flutter=act::leafLift(t),shock=act::notice(t);
+     const double hit=beat(t-4.61,.094),flutter=act::leafLift(t),shock=s.desk?0:act::notice(t);
      const double roll=.029*wave(t,.57)+.055*flutter-.095*hit+.057*hide+.12*peek;
      const Pt tucked=head({8+54*peek,109+84*peek+4*wave(t,.93)});
      const auto book=lerp(body(5*wave(t,.61),778+108*(1.-q)-25*shock+9*flutter-21*hit+7*wave(t,.51)),tucked,hide*raised);
@@ -876,7 +876,7 @@ struct Stage {
      draw(Held,Tile::Tassel,knot+Pt{0,100*z}.turn(swing),z,swing+.21*wave(t-.15,1.47),show);
      for(int i:{0,1}){
        if(!i&&open<.008)continue;
-       surface(Held,i?Tile::Binding:Tile::Endboard,8,2,show,[&](double x,double y){
+       surface(Held,i&&!s.desk?Tile::Binding:Tile::Endboard,8,2,show,[&](double x,double y){
          return at(board(i,.5+(i?x:-x)/208.,y));
        });
      }
@@ -892,6 +892,13 @@ struct Stage {
        draw(Front,Tile::Rush,at({sign*172.,-98}),.76*z,roll+sign*1.12,beat(t-4.67,.146));
        draw(Front,Tile::Breath,head({sign*(214.+37*hide),-88-26*wave(t,.89,side*.7)}),.53,1.4*sign,hide*(1.-peek));
      }
+     if(s.desk){
+       for(int i=0;i<3;i++){
+         const double f=(t-2.37-.095*i)/.65;
+         draw(Front,Tile::GoldDust,at({170+24.*i,-92-69*f+18*i}),.65+.24*wave(f,.5),f*1.8,span(f,0,.19,.56,1));
+       }
+       return;
+     }
      for(int i=0;i<4;i++){
        const double f=(t-4.57-.035*i)/.51,sign=i%2?1.:-1.;
        draw(Front,Tile::GoldDust,at({sign*(69.+123*f),-146-88*f+66*f*f-26*(i/2)}),
@@ -899,10 +906,10 @@ struct Stage {
      }
 
    }else if(s.id==Scene::Reply){
-     const double wait=act::stunned(t),buzz=span(t,2.63,2.74,3.02,3.23);
+     const double wait=s.desk?0:act::stunned(t),buzz=s.desk?span(t,1.27,1.42,1.68,1.88):span(t,2.63,2.74,3.02,3.23);
      const double reread=span(t,4.43,4.92,5.26,5.82);
      const double angle=-.072+.047*buzz*wave(t,5.16)+.189*wait-.15*reread;
-     const Pt cell=body(-7+12*wait,727+6*wave(t,.41)+52*wait-71*reread-24*beat(t-3.07,.165)+140*(1.-q));
+     const Pt cell=body(-7+12*wait,727+6*wave(t,.41)+52*wait-71*reread-(s.desk?0:24*beat(t-3.07,.165))+140*(1.-q));
      auto mobile=[&](Pt v){return cell+v.turn(angle)*z;};
      draw(Held,Tile::Phone,cell,z,angle,show);
      const Pt tether=mobile({48,133});
@@ -915,6 +922,7 @@ struct Stage {
        wrap(rig,s,i,angle+sign*.09);
        draw(Front,Tile::Rush,mobile({sign*143,-84}),.64,sign*1.18,buzz);
      }
+     if(s.desk)return;
      // Typing, arrival, a beat of silence, then the reaction. All text
      // and identity are part of the illustration, never live messages.
      const double enter=ease(1.18,1.76,t),exit=ease(6.02,6.71,t);

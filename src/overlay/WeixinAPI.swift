@@ -65,7 +65,9 @@ struct WXAccount: Codable {
         guard !seen.contains(hash) else { return nil }
         seen = Array((seen + [hash]).suffix(128))
         context = ctx
-        return String(text.prefix(256))
+        // One extra character lets the caller reject oversized messages
+        // instead of silently submitting truncated questions to a model.
+        return String(text.prefix(2001))
     }
 }
 
@@ -178,7 +180,7 @@ final class WXAPI: WXTransport {
             r.setValue(id,forHTTPHeaderField:"X-WECHAT-UIN")
             if let token=auth {
                 r.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
-                body["base_info"]=["channel_version":Self.version,"bot_agent":"Nailv/1.8.0"]
+                body["base_info"]=["channel_version":Self.version,"bot_agent":"Nailv/2.0.0"]
             }
             r.httpBody=try JSONSerialization.data(withJSONObject:body)
         }

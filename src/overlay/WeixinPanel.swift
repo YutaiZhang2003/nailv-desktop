@@ -129,7 +129,7 @@ import CoreImage
             tip.stringValue="只输入这次微信绑定页显示的数字。\n不用把验证码发给任何人。"
             window.makeFirstResponder(pin)
         } else {
-            tip.stringValue="仅供本人扫码，请勿转发。扫码后给机器人发「报到」。\n允许奶绿回复私聊。微信日程推送默认关闭。"
+            tip.stringValue="仅供本人扫码，请勿转发。扫码后给机器人发「报到」。\n仅回复本人私聊。日历、待办同步和推送默认关闭。"
         }
     }
     @objc private func tapped() {

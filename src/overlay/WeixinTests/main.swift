@@ -1,15 +1,21 @@
 import AppKit
 import Foundation
 
-private final class Memory:WXStore {
+final class Memory:WXStore {
     var account: WXAccount?
     func read()throws -> WXAccount? { account }
     func write(_ account: WXAccount)throws { self.account=account }
     func delete()throws { account=nil }
 }
-private actor Fixture:WXTransport {
+actor Fixture:WXTransport {
     private var queue:[WXObject]=[]
     private var sent=[String]()
+    private var failure:Error?
+    private var attempts=0
+    private var expectedContext="conversation"
+    func failOnce(_ error:Error) {failure=error}
+    func attemptCount()->Int {attempts}
+    func expectContext(_ context:String) {expectedContext=context}
     func qr() async throws -> WXObject { fatalError("test does not use real credentials") }
     func poll(_ code:String,host:String,pin:String?) async throws -> WXObject { fatalError() }
     func receive(_ account:WXAccount) async throws -> WXObject {
@@ -19,7 +25,9 @@ private actor Fixture:WXTransport {
         return ["msgs":list,"get_updates_buf":UUID().uuidString]
     }
     func send(_ text:String,to account:WXAccount)async throws {
-        precondition(account.owner=="owner" && account.context=="conversation" && !text.isEmpty)
+        precondition(account.owner=="owner" && account.context==expectedContext && !text.isEmpty)
+        attempts += 1
+        if let error=failure {failure=nil;throw error}
         sent.append(text)
     }
     func enqueue(_ messages:[WXObject]) {queue+=messages}
@@ -27,6 +35,9 @@ private actor Fixture:WXTransport {
 }
 @main struct TestWeixin {
     @MainActor static func main() async throws {
+        try await SharingTests.run()
+        try await DeskPhoneTests.run()
+        try await PhoneChatTests.run()
         let domain="io.github.nailv-desktop.tests."+UUID().uuidString
         let prefs=UserDefaults(suiteName:domain)!
         defer {prefs.removePersistentDomain(forName:domain)}
@@ -110,7 +121,7 @@ private actor Fixture:WXTransport {
         assert(output3.count==3 && schedule.due(at:t)==nil && schedule.next(after:t)?.fire==t.addingTimeInterval(300))
         assert(prefs.string(forKey:"wxLinkStatus")=="sent")
         let ack=WXAssistant.reply("知道啦",schedule:schedule,now:t.addingTimeInterval(300))
-        assert(ack.contains("收工") && schedule.due(at:t.addingTimeInterval(301))==nil)
+        assert(ack.contains("下班") && schedule.due(at:t.addingTimeInterval(301))==nil)
         assert(WXAssistant.reply("任意调试命令",schedule:schedule,now:t).contains("日程"))
         assert(WXAssistant.switchRequest("关闭微信提醒")==false)
         assert(WXAssistant.reply("今天几点下班？",schedule:schedule,now:t).contains("周一"))
@@ -123,11 +134,11 @@ private actor Fixture:WXTransport {
         for line in schedule.rules {assert(full.contains(line.label))}
         let sat=WXAssistant.reply("今天",schedule:schedule,now:clock(19,6))
         assert(sat.contains("07:30") && sat.contains("22:00") && sat.contains("23:00"))
-        assert(!sat.contains("开工") && !sat.contains("收工"))
+        assert(!sat.contains("上班") && !sat.contains("下班"))
         let officeTime=clock(21,8,30)
         let office=schedule.due(at:officeTime)!
         let oldReply=WXAssistant.reply("知道啦",schedule:schedule,now:officeTime,sentAt:clock(21,7,59))
-        assert(oldReply.contains("开工") && schedule.due(at:officeTime)==office)
+        assert(oldReply.contains("上班") && schedule.due(at:officeTime)==office)
         _=WXAssistant.reply("已下班",schedule:schedule,now:officeTime)
         assert(schedule.due(at:officeTime)==office)
         let stub = Fixture()

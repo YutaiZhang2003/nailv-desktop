@@ -2,6 +2,20 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
+extension NSWindow {
+    // A pet and its board may be on different displays. Keep a window in place
+    // when its title bar is already on the requested display.
+    func revealOnDisplay(_ screen:NSScreen) {
+        let safe=screen.visibleFrame
+        guard !safe.contains(NSPoint(x:frame.midX,y:frame.maxY-20)) else {return}
+        var target=frame
+        target.size.width=min(safe.width,target.width)
+        target.size.height=min(safe.height,target.height)
+        target.origin=NSPoint(x:(safe.midX-target.width/2).rounded(),y:(safe.midY-target.height/2).rounded())
+        setFrame(target,display:false)
+    }
+}
+
 // Keep login registration in the outer bundle. The only allowed executable
 // is the launcher enclosing this copy of the board, even with two installs.
 struct FlowerBundle {
@@ -44,6 +58,7 @@ enum LoginOperation: String { case status, enable, disable }
 enum LoginState: String {
     case pending, off, enabled, approval, missing, install, failed
     var registered: Bool { self == .enabled || self == .approval }
+    var canChange: Bool { ![.pending,.install,.failed].contains(self) }
     var label: String {
         switch self {
         case .pending: return "正在读取系统登录项…"
@@ -58,11 +73,11 @@ enum LoginState: String {
 }
 
 enum FlowerPage: Int, CaseIterable, Identifiable {
-    case general, pet, board, schedule, connections, calendar
-    static let allCases: [FlowerPage] = [.general,.pet,.board,.calendar,.schedule,.connections]
+    case general, pet, board, schedule, connections, calendar, desk
+    static let allCases: [FlowerPage] = [.general,.pet,.board,.desk,.calendar,.schedule,.connections]
     var id: Int { rawValue }
-    var title: String { ["通用", "桌宠", "弹幕机", "日常提醒", "连接与授权", "花店日历"][rawValue] }
-    var symbol: String { ["gearshape", "leaf", "bubble.left.and.bubble.right", "alarm", "link", "calendar"][rawValue] }
+    var title: String { ["通用", "桌宠", "弹幕机", "日常提醒", "连接与授权", "花店日历","奶绿小管家"][rawValue] }
+    var symbol: String { ["gearshape", "leaf", "bubble.left.and.bubble.right", "alarm", "link", "calendar","newspaper"][rawValue] }
 }
 
 enum PetOption: String {
@@ -73,6 +88,7 @@ enum BoardOption: String { case pinCompleted, privacy, idleHidden, fold }
 enum FlowerAction {
     case source(Int), retention(Int), alpha(Int), flag(BoardOption,Bool), position
     case changedSchedule, preview(Activity), access, weixin, showPet, previewEvent(FlowerEvent)
+    case shareWithWeixin(Bool), pushCalendar(Bool)
 }
 
 @MainActor final class FlowerSettings: NSObject, ObservableObject, NSWindowDelegate {
@@ -92,6 +108,17 @@ enum FlowerAction {
     var handle: (FlowerAction) -> Void = { _ in }
     var clientStatus: (TaskSource) -> String = { _ in "已关闭" }
     var weixinStatus: () -> String = { "未连接" }
+    var diagnostic:()->GardenDiagnostic = {GardenDiagnostic(title:"尚未连接",hint:"使用本人微信扫码。",action:.pair)}
+    var repair:()->Void = {}
+    var briefPush: (Bool)->Void = {_ in}
+    var allowBriefPush:()->Bool = {false}
+    var seePaper: (BriefEdition)->Void = {_ in}
+    var startGuide:()->Void = {}
+    var privacyCenter:()->Void = {}
+    var archive:GardenArchive?
+    var restoreBackup:(URL)throws->Void = {_ in throw GardenArchive.Failure.failed}
+    var testReaction:()->Void = {}
+    var weixinOptions: () -> (bound:Bool,sync:Bool,calendar:Bool,push:Bool) = { (false,false,false,false) }
     private var panel: NSWindow?
     private var hint: NSPanel?
     private var dismiss: Timer?
@@ -119,22 +146,10 @@ enum FlowerAction {
         live.schedule()
     }
 
-    func show(_ section: FlowerPage? = nil) {
+    func show(_ section: FlowerPage? = nil, on display:NSScreen? = nil) {
         if let section { page = section }
         if panel == nil {
-            // Accessory applications have no default Edit menu. Let Cocoa
-            // route the standard key equivalents to the active field editor.
-            if NSApp.mainMenu == nil {
-                let bar = NSMenu()
-                let edit = NSMenu(title:"编辑")
-                for (name,command,key) in [("撤销","undo:","z"),("重做","redo:","Z"),
-                                          ("剪切","cut:","x"),("拷贝","copy:","c"),
-                                          ("粘贴","paste:","v"),("全选","selectAll:","a")] {
-                    edit.addItem(withTitle:name,action:NSSelectorFromString(command),keyEquivalent:key)
-                }
-                bar.addItem(withTitle:"编辑",action:nil,keyEquivalent:"").submenu = edit
-                NSApp.mainMenu = bar
-            }
+            FlowerEditing.shared.install()
             let view = SettingsView(model:self)
             let host = NSHostingView(rootView:view)
             host.sizingOptions = []
@@ -154,8 +169,10 @@ enum FlowerAction {
             panel = window
         }
         if page == .general { updates?.acknowledge(); dismissHint() }
+        if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         NSApp.activate(ignoringOtherApps:true)
         panel?.deminiaturize(nil)
+        if let display { panel?.revealOnDisplay(display) }
         panel?.makeKeyAndOrderFront(nil)
         refresh()
     }
@@ -173,19 +190,41 @@ enum FlowerAction {
         refresh()
     }
 
-    func readLogin(_ op: LoginOperation) {
+    func readLogin(_ op: LoginOperation, completion: (() -> Void)? = nil) {
         guard !changing else { return }
         changing = true
         loginError = nil
         Task {
             let result = await loginRequest(op)
-            if op != .status && (result == .failed || result.registered != (op == .enable)) {
+            if op != .status && (!result.canChange || result.registered != (op == .enable)) {
                 login = await loginRequest(.status)
                 loginError = "更改未生效，请检查系统登录项后重试。"
             } else {
                 login = result
             }
             changing = false
+            completion?()
+        }
+    }
+
+    // nil means the switch was never edited. Never register or unregister
+    // on behalf of someone just stepping through an existing installation.
+    func saveStartup(loginChoice:Bool?, updateChoice:Bool?, completion:@escaping (String?)->Void) {
+        if let choice=updateChoice { updates?.setAutomatic(choice) }
+        guard let choice=loginChoice, choice != login.registered else {
+            completion(nil)
+            return
+        }
+        let failed="登录项未能更改。其他设置已保存，可在「花店设置 → 通用」中重试。"
+        guard !changing, login.canChange else { completion(failed); return }
+        readLogin(choice ? .enable : .disable) { [self] in
+            if loginError != nil {
+                completion(failed)
+            } else if login == .approval {
+                completion("已登记登录项。请在系统设置的「登录项」中允许「花店桌宠与弹幕机」，下次登录时才会自动启动。")
+            } else {
+                completion(nil)
+            }
         }
     }
 

@@ -225,6 +225,16 @@ func send(_ type:NSEvent.EventType,_ r:NSRect) {
     else { view.mouseUp(with:e) }
 }
 func click(_ r:NSRect) { send(.leftMouseDown,r); send(.leftMouseUp,r) }
+do {
+    assert(Board.width == 342 && view.requiredSize.width == Board.width)
+    assert(view.target(NSPoint(x:Board.faceBox.midX,y:Board.faceBox.midY)) == .header)
+    var moves=0
+    view.onMoved={ moves+=1 }
+    click(Board.faceBox)
+    assert(moves == 1 && clicked.isEmpty)
+    view.onMoved=nil
+    print("PASS   compact board and draggable portrait")
+}
 assert(view.pages==2)
 let p = view.page
 click(rect(view.pager.maxX-24,view.pager.minY,22,26))
@@ -709,7 +719,7 @@ func routineChecks() {
     let s = ReminderSchedule(prefs:prefs,now:at(18,0))
     assert(s.rules.map(\.timeLabel) == ["07:30","08:30","18:00","22:00","23:00"])
     assert(s.rules.map(\.activity) == times.map { $0.0 })
-    assert(s.rules.map { $0.activity.spec.title } == ["起床","开工","收工","放松","睡觉"])
+    assert(s.rules.map { $0.activity.spec.title } == ["起床","上班","下班","放松","睡觉"])
     assert(!s.enabled && s.rules.allSatisfy { !$0.enabled })
     for kind in Activity.allCases { s.setEnabled(kind,true,now:at(18,0)) }
     for day in 18...24 {

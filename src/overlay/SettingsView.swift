@@ -19,7 +19,7 @@ extension Color {
     }
 }
 
-private struct FlowerAvatar: View {
+struct FlowerAvatar: View {
     let image: NSImage?
     let size: CGFloat
     var body: some View {
@@ -38,7 +38,7 @@ private struct FlowerAvatar: View {
     }
 }
 
-private struct Garden: View {
+struct Garden: View {
     // A small botanical ornament drawn at the window's display resolution.
     var body: some View {
         Canvas { c, size in
@@ -77,6 +77,7 @@ private struct Garden: View {
 struct SettingsView: View {
     static let size = NSSize(width:734,height:552)
     @ObservedObject var model: FlowerSettings
+    @State private var diagnosing=false
 
     var body: some View {
         HStack(spacing:0) {
@@ -107,7 +108,7 @@ struct SettingsView: View {
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                }.padding(.horizontal,13).padding(.top,26)
+                }.padding(.horizontal,13).padding(.top,17)
                 Spacer(minLength:4)
                 Garden()
             }.frame(width:178).frame(maxHeight:.infinity).background(Color.sidebar)
@@ -117,6 +118,7 @@ struct SettingsView: View {
                     Text(model.page.title).font(.system(size:23,weight:.bold))
                     Spacer(minLength:4)
                     if model.page == .calendar || model.page == .schedule {
+                        GardenUndo(history:model.calendar.history,hidden:model.prefs.bool(forKey:"privacy")) {model.change(.changedSchedule)}
                         CalendarZoneLabel(diary:model.calendar)
                     }
                 }.padding(.top,38).padding(.bottom,19)
@@ -127,6 +129,7 @@ struct SettingsView: View {
                 case .schedule: schedule
                 case .calendar: FlowerCalendarView(model:model,diary:model.calendar)
                 case .connections: connections
+                case .desk: GardenSettingsView(model:model)
                 }
                 Spacer(minLength:0)
             }.padding(.horizontal,28).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
@@ -134,6 +137,7 @@ struct SettingsView: View {
         .font(.system(size:14)).foregroundColor(.ink).tint(.tintLeaf).background(Color.paper)
         .ignoresSafeArea(.container,edges:.top)
         .environment(\.locale,Locale(identifier:"zh_CN"))
+        .sheet(isPresented:$diagnosing){GardenDiagnosticView(model:model)}
     }
 
     private var general: some View {
@@ -144,7 +148,7 @@ struct SettingsView: View {
                     Switch("登录 Mac 时启动", isOn:Binding(
                         get:{ model.login.registered },
                         set:{ model.readLogin($0 ? .enable : .disable) }))
-                        .disabled(model.changing || [.pending,.install,.failed].contains(model.login))
+                        .disabled(model.changing || !model.login.canChange)
                 }
                 if [.approval,.failed].contains(model.login) || model.loginError != nil {
                     Divider()
@@ -272,7 +276,7 @@ struct SettingsView: View {
                                                            set:{model.setReminder(kind,on:$0)}))
                     }.frame(height:54)
                 }
-            }.alert("这个时间已有其他提醒",isPresented:$model.timeConflict) {
+            }.disabled(schedule.readOnly).alert("这个时间已有其他提醒",isPresented:$model.timeConflict) {
                 Button("知道了") { model.refresh() }
             } message: { Text("已保留原时间，请选择其他时间。") }
             Card {
@@ -281,12 +285,13 @@ struct SettingsView: View {
                         if on != schedule.wave { schedule.toggleWave(); model.change(.changedSchedule) }
                     }))
                 }
-            }.padding(.top,15)
-            Footnote("按 Mac 本地时间提醒。修改时间后需单独开启。预览仅在弹幕机显示。")
+            }.padding(.top,15).disabled(schedule.readOnly)
+            Footnote(schedule.readOnly ? "日常提醒格式无法读取，已保留原记录并暂停修改。":"按 Mac 本地时间提醒。修改时间后需单独开启。预览仅在弹幕机显示。")
         }
     }
     private var connections: some View {
-        Group {
+        let wx=model.weixinOptions()
+        return Group {
             SectionTitle("聊天窗口", "lock.shield")
             Card {
                 Line(title:"ChatGPT",note:"普通聊天",height:57) { StatusLabel(model.clientStatus(.gpt)) }
@@ -298,13 +303,25 @@ struct SettingsView: View {
                 }
             }
             Footnote("Codex 和本地 Cowork 无需窗口授权。只在你选择后才会向系统申请权限。")
-            SectionTitle("微信小管家", "message").padding(.top,21)
+            SectionTitle("微信小管家", "message").padding(.top,16)
             Card {
-                Line(title:"微信日程提醒",note:model.weixinStatus(),height:71) {
+                Line(title:"微信 ClawBot",note:model.weixinStatus(),height:55) {
+                    Button("诊断"){diagnosing=true}
                     Button("管理微信…") { model.change(.weixin) }
                 }
+                Divider()
+                Line(title:"微信可查改日历和待办",height:40) {
+                    Switch("微信可查改日历和待办",isOn:Binding(get:{model.weixinOptions().sync},
+                        set:{model.change(.shareWithWeixin($0))})).disabled(!wx.bound && !wx.sync)
+                }
+                Divider()
+                Line(title:"推送个人日历提醒",height:40) {
+                    Switch("推送个人日历提醒",isOn:Binding(get:{model.weixinOptions().calendar},
+                        set:{model.change(.pushCalendar($0))})).disabled(!wx.sync || !wx.bound)
+                }
             }
-            Footnote("需要用本人微信扫码连接，可单独开关手机推送。")
+            Footnote(wx.calendar && !wx.push ? "微信推送已暂停。在「管理微信」打开提醒总开关即可恢复。" :
+                "本人私聊发「帮助」查用法。微信 AI 在小管家「记忆」管理。直播仅在 Mac 提醒。")
         }
     }
 }

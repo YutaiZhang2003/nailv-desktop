@@ -10,9 +10,9 @@ enum Activity: String, CaseIterable {
         case .wake:
             return (7,30,false,"起床","起床","早安，该起床啦！","早安，祝你今天顺顺利利！")
         case .startWork:
-            return (8,30,true,"开工","开工","新的一天，从一件小事开始吧！","开工顺利！")
+            return (8,30,true,"上班","上班","该上班啦，祝你今天顺顺利利！","好，祝你上班顺利！")
         case .finish:
-            return (18,0,true,"收工","收工","辛苦啦，保存好进度就收工吧！","好，今天收工啦。辛苦了！")
+            return (18,0,true,"下班","下班","到下班时间啦，今天也辛苦了！","好，下班啦，路上小心！")
         case .care:
             return (22,0,false,"放松","放松","早点放下屏幕，休息一下吧！","给自己留一点空闲吧！")
         case .sleep:
@@ -34,7 +34,7 @@ struct ReminderNotice: Equatable {
     }
 }
 
-struct ReminderRule {
+struct ReminderRule:Equatable {
     let activity: Activity
     fileprivate(set) var enabled: Bool
     fileprivate(set) var hour: Int
@@ -90,6 +90,7 @@ struct ReminderRule {
 }
 
 final class ReminderSchedule {
+    var history=GardenHistory()
     static let key = "dailySchedule"
     static var calendar: Calendar {
         var cal = Calendar(identifier:.gregorian)
@@ -98,13 +99,27 @@ final class ReminderSchedule {
     }
     private var timeZoneID = TimeZone.autoupdatingCurrent.identifier
     private let prefs: UserDefaults
+    let readOnly:Bool
+    static func validRecord(_ dict:[String:Any])->Bool {
+        guard let rows=dict["entries"] as? [[String:Any]],
+              rows.count==Set(rows.compactMap{$0["id"] as? String}).count else {return false}
+        return rows.allSatisfy { entry in
+            guard let name=entry["id"] as? String,Activity(rawValue:name) != nil,
+                  let h=entry["hour"] as? Int,(0...23).contains(h),
+                  let m=entry["minute"] as? Int,(0...59).contains(m),
+                  entry["enabled"] is Bool else {return false}
+            return true
+        }
+    }
     private(set) var wave: Bool
     private(set) var rules: [ReminderRule]
 
     init(prefs:UserDefaults, now:Date = Date()) {
         self.prefs = prefs
         let saved = prefs.dictionary(forKey:Self.key) ?? [:]
-        let rows = saved["entries"] as? [[String:Any]] ?? []
+        let invalid=prefs.object(forKey:Self.key) != nil && !Self.validRecord(saved)
+        readOnly=invalid
+        let rows = invalid ? []:(saved["entries"] as? [[String:Any]] ?? [])
         wave = saved["wave"] as? Bool ?? true
         rules = Activity.allCases.map { kind in
             let values = rows.first { ($0["id"] as? String) == kind.rawValue }
@@ -126,6 +141,7 @@ final class ReminderSchedule {
         save()
     }
     private func save() {
+        guard !readOnly else {return}
         rules.sort { ($0.hour,$0.minute) < ($1.hour,$1.minute) }
         prefs.set(["wave":wave,"timeZone":timeZoneID,
                    "entries":rules.map(\.record)] as [String:Any], forKey:Self.key)
@@ -139,24 +155,49 @@ final class ReminderSchedule {
     }
     @discardableResult
     func changeTime(_ kind:Activity, hour:Int, minute:Int, now:Date) -> Bool {
-        guard (0...23).contains(hour), (0...59).contains(minute),
+        guard !readOnly,(0...23).contains(hour), (0...59).contains(minute),
               !rules.contains(where:{ $0.activity != kind && $0.hour == hour && $0.minute == minute }) else { return false }
         let i = index(kind)
         if hour == rules[i].hour && minute == rules[i].minute { return true }
+        let before=rules[i]
         rules[i].hour = hour
         rules[i].minute = minute
         rules[i].reset(now:now)
         save()
+        recordChange(before)
         return true
     }
     func setEnabled(_ kind:Activity, _ on:Bool, now:Date) {
         let i = index(kind)
-        guard rules[i].enabled != on else { return }
+        guard !readOnly,rules[i].enabled != on else { return }
+        let before=rules[i]
         rules[i].enabled = on
         rules[i].reset(now:now)
         save()
+        recordChange(before)
     }
-    func toggleWave() { wave.toggle(); save() }
+    private func recordChange(_ old:ReminderRule) {
+        let after=self[old.activity]
+        history.record(old.activity.spec.title,"修改日常提醒") { [weak self] in
+            guard let self,self[old.activity]==after,
+                  !self.rules.contains(where:{$0.activity != old.activity && $0.timeLabel==old.timeLabel}) else {return false}
+            self.rules[self.index(old.activity)]=old
+            self.save()
+            return true
+        }
+    }
+    func restore(_ data:[String:Any],now:Date) {
+        guard !readOnly,Self.validRecord(data) else {return}
+        let saved=data["entries"] as? [[String:Any]] ?? []
+        wave=data["wave"] as? Bool ?? true
+        rules=Activity.allCases.map { kind in
+            ReminderRule(kind,saved:saved.first{($0["id"] as? String)==kind.rawValue} ?? [:],now:now)
+        }
+        timeZoneID=data["timeZone"] as? String ?? Self.calendar.timeZone.identifier
+        refreshTimeZone(now:now)
+        save()
+    }
+    func toggleWave() { if !readOnly {wave.toggle(); save()} }
 
     // Select the current time slot BEFORE checking acknowledgement or snooze.
     // Finishing a later item cannot uncover an earlier missed one on wake.

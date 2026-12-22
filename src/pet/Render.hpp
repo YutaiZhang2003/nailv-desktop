@@ -97,6 +97,10 @@ struct Renderer {
  id<MTLCommandBuffer> render(id<MTLTexture> target,const Pose& pose,id<CAMetalDrawable> drawable=nil,bool paper=false,const SceneFrame& scene={}){
   rig.evaluate(pose,true);
   if(scene.visible())stage.prepare(rig,scene,pose);
+  return renderPrepared(target,drawable,paper,scene);
+ }
+ // The guide exporter poses the same mesh with a different hand cue.
+ id<MTLCommandBuffer> renderPrepared(id<MTLTexture> target,id<CAMetalDrawable> drawable,bool paper,const SceneFrame& scene){
   const auto &v=rig.stream;
   auto vb=[device newBufferWithBytes:v.data() length:sizeof(Vertex)*v.size() options:MTLResourceStorageModeShared];
   auto pass=[MTLRenderPassDescriptor renderPassDescriptor];auto c=pass.colorAttachments[0];

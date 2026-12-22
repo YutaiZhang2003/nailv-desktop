@@ -8,8 +8,8 @@
  <key>CFBundleIconFile</key><string>Nailv.icns</string>
  <key>CFBundleExecutable</key><string>NailvApp</string>
  <key>CFBundlePackageType</key><string>APPL</string>
- <key>CFBundleVersion</key><string>31</string>
- <key>CFBundleShortVersionString</key><string>2.6.2</string>
+ <key>CFBundleVersion</key><string>33</string>
+ <key>CFBundleShortVersionString</key><string>2.7.0</string>
  <key>LSMultipleInstancesProhibited</key><true/>
  <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
  <key>CFBundleAllowMixedLocalizations</key><true/>

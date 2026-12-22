@@ -1,10 +1,19 @@
 import AppKit
+import SwiftUI
 
 @MainActor final class Overlay: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let prefs = UserDefaults.standard
-    private let schedule = ReminderSchedule(prefs:.standard)
+    private lazy var schedule = ReminderSchedule(prefs:.standard)
+    private lazy var archive=GardenArchive.local(prefs)
+    private lazy var delivery=BriefDelivery(prefs)
+    private let paper=BriefPanel()
+    private var welcome:NSWindow?
+    private lazy var todos=GardenTodos(prefs:prefs)
     @MainActor private lazy var weixin = WeixinBot(schedule:schedule)
+    private lazy var cloud=FlowerChat(prefs:prefs,memory:.local(keepRecent:prefs.bool(forKey:"flowerChat.initialContinuity.v1")))
     private var settings: FlowerSettings!
+    private var butler: ButlerPanel?
+    private var quickChat: ButlerShortcut?
     private var preview: (notice:BoardNotice, until:Date)?
     private var currentRoutine:ReminderNotice?
     private var reminderOnly = false
@@ -36,6 +45,7 @@ import AppKit
     private var menuTasks: [TaskRow] = []
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        archive.prepare()
         prefs.register(defaults:["alpha":100,"retentionMinutes":Retention.five.rawValue,"pinCompleted":true])
         let avatar = Bundle.main.url(forResource:"Portrait",withExtension:"png").flatMap { NSImage(contentsOf:$0) }
         board = Board(avatar:avatar,opened:OpenedPins(prefs:prefs))
@@ -72,6 +82,9 @@ import AppKit
             self?.settings.calendar.selected = FlowerCalendar.calendar.startOfDay(for:event.start)
             self?.settings.show(.calendar)
         }
+        let edit=FlowerEditing.shared.install()
+        quickChat = ButlerShortcut { [weak self] in self?.openButler() }
+        quickChat?.addLocalShortcut(to:edit)
         board.onMenu = { [weak self] e in
             guard let self else { return }
             NSMenu.popUpContextMenu(self.menu,with:e,for:self.board)
@@ -89,7 +102,11 @@ import AppKit
         companion = Self.petFrame()
         weixin.avatar = avatar
         configureSettings(avatar)
-        weixin.onScheduleChange = { [weak self] in self?.checkSchedule() }
+        weixin.share(diary:settings.calendar,todos:todos,cloud:cloud)
+        weixin.onScheduleChange = { [weak self] in
+            self?.checkSchedule()
+            self?.settings.refresh()
+        }
         Task { [weak self] in await self?.weixin.start() }
         checkSchedule()
         resize()
@@ -99,12 +116,12 @@ import AppKit
         chatGPT.onChange = { [weak self] in self?.renderTasks() }
         windows.start()
         chatGPT.start()
-        if CommandLine.arguments.contains("--settings") {
-            settings.show()
+        if let destination = PetDestination.allCases.first(where:{ CommandLine.arguments.contains("--" + $0.rawValue) }) {
+            openFromPet(destination)
         } else {
           DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in
             guard let self else {return}
-            ChatAccess.present([self.chatGPT,self.windows],onLaunch:self.settings.live)
+            if !self.prefs.bool(forKey:GardenWelcome.key) {self.showWelcome()}
           }
         }
         sample()
@@ -129,6 +146,8 @@ import AppKit
         }
     }
     func applicationWillTerminate(_ notification:Notification) {
+        paper.close()
+        quickChat?.stop()
         weixin.shutdown()
         DistributedNotificationCenter.default().removeObserver(self)
     }
@@ -167,8 +186,10 @@ import AppKit
         Task { @MainActor [weak self] in self?.refreshClock() }
     }
     private func refreshClock() {
+        paper.close()
         let now = Date()
         settings.calendar.refreshLocalTime(now:now)
+        butler?.model.refresh(now:now)
         // Timers use absolute fire dates. Recompute midnight even if the
         // last successful fetch still counts as today in the new zone.
         settings.live.schedule()
@@ -285,6 +306,11 @@ import AppKit
     }
     private func tick() {
         checkSchedule()
+        let now=Date()
+        if paper.canPresent,let edition=delivery.claim(now:now,phone:false) {
+            openPaper(edition,automatic:true)
+        }
+        weixin.checkBrief(now:now)
         if jumpErrorUntil > 0 && ProcessInfo.processInfo.systemUptime >= jumpErrorUntil {
             jumpErrorUntil = 0
             updateUI()
@@ -373,13 +399,13 @@ import AppKit
     private func checkSchedule(now:Date = Date()) {
         schedule.refreshTimeZone(now:now)
         let daily = schedule.due(at:now)
-        // Routine pushes remain independent of the currently visible card.
-        // Never forward an appointment, even if a preview is being shown.
+        // Neither previews nor the board's current page determine phone delivery.
         if daily != currentRoutine {
             currentRoutine = daily
             if let daily { weixin.notify(daily) }
         }
         let events = settings.calendar.due(at:now)
+        if events.contains(where:{ !$0.isLive }) { weixin.notifyCalendar() }
         var next = BoardNotice.pick(daily:daily,events:events)
         board.otherReminders = max(0,events.count + (daily == nil ? 0 : 1) - 1)
         if let p = preview {
@@ -553,9 +579,49 @@ import AppKit
             }
         }
     }
+    @objc private func openButler() { showButler(on:panel.isVisible ? panel.screen : nil) }
+    @objc private func openMorning(){openPaper(.morning)}
+    @objc private func openEvening(){openPaper(.evening)}
+    private func openPaper(_ edition:BriefEdition,automatic:Bool=false){
+        paper.show(edition,diary:settings.calendar,todos:todos,schedule:schedule,
+            anchor:panel.isVisible ? panel.frame:nil,avatar:board.avatar,automatic:automatic,
+            calendar:{[weak self] in self?.openCalendar()},butler:{[weak self] in self?.openButler()})
+        reaction(.paper)
+    }
+    private func reaction(_ cue:GardenReaction){
+        guard prefs.object(forKey:BriefDelivery.reactionKey) as? Bool != false,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {return}
+        let owner=FlowerBundle.prefix+".taskbubbles"
+        DistributedNotificationCenter.default().postNotificationName(Notification.Name(owner+".reaction"),
+            object:owner,userInfo:["cue":cue.rawValue],deliverImmediately:true)
+    }
+    private func showWelcome(){
+        if let welcome {welcome.makeKeyAndOrderFront(nil);return}
+        let guide=GardenWelcome(model:settings){[weak self] request in
+            guard let self else {return}
+            self.prefs.set(true,forKey:GardenWelcome.key)
+            self.settings.live.markIntroduced()
+            self.welcome?.close();self.welcome=nil
+            if request {self.authorizeWindows()}
+        }
+        let w=NSWindow(contentRect:NSRect(origin:.zero,size:GardenWelcome.size),styleMask:[.titled],backing:.buffered,defer:false)
+        w.title="欢迎来到花店";w.isReleasedWhenClosed=false;w.contentView=NSHostingView(rootView:guide)
+        w.center();welcome=w
+        NSApp.activate(ignoringOtherApps:true);w.makeKeyAndOrderFront(nil)
+    }
+    private func showButler(on screen:NSScreen?) {
+        if butler == nil {
+            let model = NailvButler(diary:settings.calendar,todos:todos,schedule:schedule)
+            model.hotKeyAvailable = quickChat?.registered == true
+            model.onRoutineChange = { [weak self] in self?.settings.refresh(); self?.checkSchedule() }
+            butler = ButlerPanel(model:model,avatar:board.avatar,cloud:cloud) { [weak self] in self?.settings.show(.calendar) }
+        }
+        butler?.show(on:screen)
+    }
     func menuNeedsUpdate(_ menu:NSMenu) {
         menu.removeAllItems()
         _ = add("花店弹幕机 · " + statusText)
+        add("奶绿小管家…",#selector(openButler)).image = NSImage(systemSymbolName:"bubble.left.and.text.bubble.right",accessibilityDescription:nil)
         let preferences = add("花店设置…", #selector(openSettings))
         preferences.image = NSImage(systemSymbolName:"gearshape",accessibilityDescription:nil)
         preferences.keyEquivalent = ","
@@ -565,6 +631,8 @@ import AppKit
         }
         add("打开奶绿桌宠",#selector(openPet)).image = NSImage(systemSymbolName:"leaf.fill",accessibilityDescription:"打开奶绿桌宠")
         add("花店日历…",#selector(openCalendar)).image = NSImage(systemSymbolName:"calendar",accessibilityDescription:nil)
+        add("花店早报",#selector(openMorning)).image=NSImage(systemSymbolName:"sun.max",accessibilityDescription:nil)
+        add("花店晚报",#selector(openEvening)).image=NSImage(systemSymbolName:"moon.stars",accessibilityDescription:nil)
         addSchedule()
         weixin.addMenu(to:menu)
         addSourceStatus(.codex,issue:codexIssue)
@@ -706,6 +774,7 @@ import AppKit
         prefs.set(board.pinning,forKey:"pinCompleted")
     }
     @objc private func togglePrivacy() {
+        paper.close()
         board.privacy.toggle()
         prefs.set(board.privacy,forKey:"privacy")
         board.rebuildTargets()
@@ -743,6 +812,30 @@ extension Overlay {
             return await pair.login(op)
         }
         settings.handle = { [weak self] action in self?.applySetting(action) }
+        let history=settings.calendar.history
+        todos.history=history;schedule.history=history
+        history.react={ [weak self] cue in self?.reaction(cue) }
+        cloud.react=history.react
+        settings.archive=archive
+        settings.diagnostic={ [weak self] in self?.weixin.diagnosis ?? GardenDiagnostic(title:"连接未就绪",hint:"请重新打开设置。",action:.none) }
+        settings.repair={ [weak self] in self?.weixin.repair() }
+        settings.allowBriefPush={ [weak self] in self?.weixin.canSendBriefs ?? false }
+        settings.briefPush={ [weak self] on in self?.weixin.setBriefPush(on) }
+        settings.startGuide={ [weak self] in self?.showWelcome() }
+        settings.seePaper={ [weak self] edition in self?.openPaper(edition) }
+        settings.testReaction={ [weak self] in self?.reaction(.note) }
+        settings.privacyCenter={ [weak self] in
+            self?.openButler()
+            DispatchQueue.main.async { self?.butler?.model.memoryRequest+=1 }
+        }
+        settings.restoreBackup={ [weak self] url in
+            guard let self else {throw GardenArchive.Failure.failed}
+            try self.archive.restore(url,diary:self.settings.calendar,todos:self.todos,schedule:self.schedule)
+            self.butler?.model.invalidateDraft()
+            self.weixin.resetDraft()
+            self.settings.calendar.didEdit?()
+            self.paper.close();self.settings.refresh()
+        }
         settings.calendar.didEdit = { [weak self] in
             self?.preview = nil
             self?.checkSchedule()
@@ -755,17 +848,39 @@ extension Overlay {
             return monitor.status.rawValue
         }
         settings.weixinStatus = { [weak self] in self?.weixin.settingsSummary ?? "" }
+        settings.weixinOptions = { [weak self] in
+            guard let bot=self?.weixin else {return (false,false,false,false)}
+            return (bot.bound,bot.syncEnabled,bot.calendarEnabled,bot.usePush)
+        }
         weixin.onStatusChange = { [weak self] in self?.settings.refresh() }
-        DistributedNotificationCenter.default().addObserver(self,selector:#selector(settingsRequest(_:)),
-            name:Notification.Name(FlowerBundle.prefix + ".taskbubbles.settings"),
-            object:FlowerBundle.prefix + ".together",suspensionBehavior:.deliverImmediately)
+        for destination in PetDestination.allCases {
+            DistributedNotificationCenter.default().addObserver(self,selector:#selector(petRequest(_:)),
+                name:destination.notification,object:FlowerBundle.prefix + ".together",suspensionBehavior:.deliverImmediately)
+        }
         settings.start()
     }
-    @objc private func settingsRequest(_ note:Notification) { openSettings() }
+    // The pet can only ask to show one of these windows. No message data is exchanged.
+    private enum PetDestination:String, CaseIterable {
+        case settings, butler, calendar
+        var notification:Notification.Name { Notification.Name(FlowerBundle.prefix + ".taskbubbles." + rawValue) }
+    }
+    @objc private func petRequest(_ note:Notification) {
+        guard let destination=PetDestination.allCases.first(where:{ $0.notification == note.name }) else {return}
+        openFromPet(destination)
+    }
+    private func openFromPet(_ destination:PetDestination) {
+        let screen=NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) }
+        switch destination {
+        case .settings: openSettings()
+        case .butler: showButler(on:screen)
+        case .calendar: showCalendar(on:screen)
+        }
+    }
     @objc private func openSettings() { settings.show() }
-    @objc private func openCalendar() {
+    @objc private func openCalendar() { showCalendar(on:nil) }
+    private func showCalendar(on screen:NSScreen?) {
         settings.calendar.selected = FlowerCalendar.calendar.startOfDay(for:Date())
-        settings.show(.calendar)
+        settings.show(.calendar,on:screen)
     }
     @objc private func openUpdates() { settings.show(.general) }
     func menuDidClose(_ menu:NSMenu) {
@@ -801,6 +916,8 @@ extension Overlay {
             preview = (.event(CalendarReminder(event,preview:true)),Date().addingTimeInterval(12))
             checkSchedule()
         case .access: authorizeWindows()
+        case .shareWithWeixin(let enabled): weixin.setSync(enabled)
+        case .pushCalendar(let enabled): weixin.setCalendarPush(enabled)
         case .weixin:
             let holder = NSMenu()
             weixin.addMenu(to:holder)

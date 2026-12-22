@@ -2,6 +2,8 @@
 #include "Render.hpp"
 #include <memory>
 #include "Actions.hpp"
+#include "PetShortcuts.hpp"
+enum class BoardDestination { Show, Settings, Butler, Calendar };
 using namespace tea;
 enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Settings,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes};
 @class Companion;
@@ -27,12 +29,15 @@ enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,E
  BOOL placing;
  NSPanel *window;
  CharacterView *view;
+ PetSurface *surface;
  NSMenu *actions;
  NSStatusItem *status;
  NSTimer *hitTimer;
  BOOL through, selftest, openedMenu;
  int sizeIndex,drawCount;
  double clockTime,lastClosingWave;
+ NSString *nextReaction;
+ double nextReactionUntil,lastReaction;
 }
 -(void)clicked:(BOOL)wink;
 -(void)popup:(NSEvent*)e;
@@ -158,7 +163,12 @@ static const int heights[]={196,280,392,518};
   }
  }
 }
--(void)menuWillOpen:(NSMenu*)menu{if(menu==actions)openedMenu=YES;}
+-(void)menuWillOpen:(NSMenu*)menu{
+ if(menu==actions){
+   openedMenu=YES;
+   [surface updatePointer:NSZeroPoint time:CACurrentMediaTime() enabled:NO];
+ }
+}
 -(void)menuDidClose:(NSMenu*)menu{if(menu==actions){openedMenu=NO;clockTime=CACurrentMediaTime();}}
 -(void)popup:(NSEvent*)e{
  if(!through)[NSMenu popUpContextMenu:actions withEvent:e forView:view];
@@ -237,6 +247,33 @@ static const int heights[]={196,280,392,518};
  lastClosingWave=now;
  [self play:tea::Action::Wave];
 }
+// The board sends a fixed cue, never a message or a task. Don't interrupt
+// a hand pose, a manual scene, a drag, or a user's quiet/paused setting.
+-(void)deskReaction:(NSNotification*)note {
+ NSString *cue=note.userInfo[@"cue"];
+ if(![cue isKindOfClass:NSString.class]||
+    ![@[@"think",@"note",@"done",@"tea",@"sleep",@"pout",@"hello",@"message",@"smile",@"paper"] containsObject:cue])return;
+ if(!window.isVisible||motion.paused||motion.calm||view.down||openedMenu||placing||
+    (theatre.active()&&!theatre.frame.desk)||NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion)return;
+ if(self->nextReaction&&[cue isEqual:@"think"])return;
+ nextReaction=[cue copy];nextReactionUntil=CACurrentMediaTime()+5.6;
+}
+-(void)deliverReaction:(double)now {
+ if(!nextReaction)return;
+ if(now>nextReactionUntil||motion.paused||motion.calm||!window.isVisible||view.down||placing||
+    NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion){nextReaction=nil;return;}
+ if(openedMenu||hop.active||theatre.active()||daily.active()||release.remaining()>0||now-lastReaction<1.2)return;
+ NSString *cue=nextReaction;nextReaction=nil;lastReaction=now;
+ if([cue isEqual:@"note"]||[cue isEqual:@"paper"]||[cue isEqual:@"message"]){
+   motion.lastTap=motion.smileAt=-20;daily.resetDelay();
+   theatre.deskCue([cue isEqual:@"message"]?Scene::Reply:Scene::Book);
+   [self syncPlayback];
+ }else if([cue isEqual:@"done"])[self startJump];
+ else if([cue isEqual:@"smile"])motion.wink();
+ else [self play:[cue isEqual:@"tea"]?Action::MilkTea:
+        [cue isEqual:@"sleep"]?Action::Doze:[cue isEqual:@"pout"]?Action::Pout:
+        [cue isEqual:@"hello"]?Action::Wave:Action::Ponder];
+}
 -(void)startJump {
  [self cancelJump];[self endDaily];[self clamp];
  NSRect safe=(window.screen?:NSScreen.mainScreen).visibleFrame;
@@ -299,10 +336,17 @@ static const int heights[]={196,280,392,518};
  mixScenes=[prefs boolForKey:@"mixScenes"];
  [self syncPlayback];
 }
--(void)openBoard:(BOOL)settings {
+-(void)openBoard:(BoardDestination)destination {
  NSString *identifier=@"io.github.nailv-desktop.taskbubbles";
+ NSString *name;
+ switch(destination){
+   case BoardDestination::Show:name=@"show";break;
+   case BoardDestination::Settings:name=@"settings";break;
+   case BoardDestination::Butler:name=@"butler";break;
+   case BoardDestination::Calendar:name=@"calendar";break;
+ }
  if([NSRunningApplication runningApplicationsWithBundleIdentifier:identifier].count){
-   [NSDistributedNotificationCenter.defaultCenter postNotificationName:(settings?@"io.github.nailv-desktop.taskbubbles.settings":@"io.github.nailv-desktop.taskbubbles.show")
+   [NSDistributedNotificationCenter.defaultCenter postNotificationName:[NSString stringWithFormat:@"%@.%@",identifier,name]
     object:@"io.github.nailv-desktop.together" userInfo:nil deliverImmediately:YES];
    return;
  }
@@ -316,7 +360,7 @@ static const int heights[]={196,280,392,518};
    NSBundle *app=[NSBundle bundleWithURL:url];
    if(![app.bundleIdentifier isEqualToString:identifier]||![app.executableURL.lastPathComponent isEqualToString:@"NailvTasks"])continue;
    NSWorkspaceOpenConfiguration *cfg=NSWorkspaceOpenConfiguration.configuration;
-   cfg.activates=NO;cfg.addsToRecentItems=NO;cfg.arguments=@[settings?@"--settings":@"--show-companions"];
+   cfg.activates=NO;cfg.addsToRecentItems=NO;cfg.arguments=@[destination==BoardDestination::Show?@"--show-companions":[@"--" stringByAppendingString:name]];
    [NSWorkspace.sharedWorkspace openApplicationAtURL:url configuration:cfg completionHandler:^(NSRunningApplication *target,NSError *err){
      if(!target||err)dispatch_async(dispatch_get_main_queue(),failure);
    }];
@@ -324,8 +368,11 @@ static const int heights[]={196,280,392,518};
  }
  failure();
 }
+-(void)openChat:(id)sender{[self openBoard:BoardDestination::Butler];}
+-(void)openCalendar:(id)sender{[self openBoard:BoardDestination::Calendar];}
 // Finish withdrawing the current prop before moving to another hand path.
 -(void)request:(NSInteger)tag {
+ nextReaction=nil;
  motion.paused=false;
  if(!window.isVisible)[window orderFrontRegardless];
  if(theatre.active()){
@@ -362,7 +409,7 @@ static const int heights[]={196,280,392,518};
  if((s.tag>=DailyStart&&s.tag<=EchoBubble)||(s.tag>=SceneStart&&s.tag<=StopScene)||
     s.tag==Jump||(s.tag>=Once&&s.tag<=Calm)){[self request:s.tag];return;}
  switch(s.tag){
-  case Settings:case ShowBoard:[self openBoard:s.tag==Settings];return;
+  case Settings:case ShowBoard:[self openBoard:s.tag==Settings?BoardDestination::Settings:BoardDestination::Show];return;
   case Occasional:daily.occasional=!daily.occasional;if(daily.occasional)daily.wait=13.5;break;
   case AmbientScenes:
    mixScenes=!mixScenes;untilScene=3;
@@ -380,9 +427,15 @@ static const int heights[]={196,280,392,518};
  [self syncPlayback];
 }
 -(void)pointer:(NSTimer*)sender {
- if(!window.isVisible||view.down||openedMenu)return;
+ BOOL enabled=window.isVisible&&!view.down&&!openedMenu&&!through;
+ if(!enabled){
+   [surface updatePointer:NSZeroPoint time:CACurrentMediaTime() enabled:NO];
+   return;
+ }
  auto m=NSEvent.mouseLocation;auto f=window.frame;
- BOOL skip=through||!renderer->hit((m.x-f.origin.x)/f.size.width,(m.y-f.origin.y)/f.size.height);
+ NSPoint p=NSMakePoint(m.x-f.origin.x,m.y-f.origin.y);
+ BOOL button=[surface updatePointer:p time:CACurrentMediaTime() enabled:YES];
+ BOOL skip=!button&&!renderer->hit(p.x/f.size.width,p.y/f.size.height);
  if(window.ignoresMouseEvents!=skip)window.ignoresMouseEvents=skip;
 }
 -(void)mtkView:(MTKView*)v drawableSizeWillChange:(CGSize)size{}
@@ -390,6 +443,7 @@ static const int heights[]={196,280,392,518};
  @autoreleasepool{
   if(!renderer||placing)return;
   auto now=CACurrentMediaTime();double dt=now-clockTime;clockTime=now;
+  [self deliverReaction:now];
   auto f=window.frame;auto m=NSEvent.mouseLocation;
   double dx=m.x-NSMidX(f),dy=m.y-(NSMinY(f)+f.size.height*.711);
   double limit=MAX(135.,f.size.height*.83);
@@ -467,7 +521,10 @@ static const int heights[]={196,280,392,518};
  view.colorPixelFormat=MTLPixelFormatBGRA8Unorm;view.framebufferOnly=YES;
  view.layer.opaque=NO;view.layer.backgroundColor=NSColor.clearColor.CGColor;
  view.clearColor=MTLClearColorMake(0,0,0,0);view.enableSetNeedsDisplay=NO;view.autoResizeDrawable=YES;
- window.contentView=view;[self resize:1 atHome:YES];[self restorePlacement];[self makeMenu];
+ PetShortcut *chat=[[PetShortcut alloc]initWithSymbol:@"ellipsis.bubble" label:@"对话 · 奶绿小管家" target:self action:@selector(openChat:)];
+ PetShortcut *calendar=[[PetShortcut alloc]initWithSymbol:@"calendar" label:@"花店日历" target:self action:@selector(openCalendar:)];
+ surface=[[PetSurface alloc]initWithCharacter:view chat:chat calendar:calendar];
+ window.contentView=surface;[self resize:1 atHome:YES];[self restorePlacement];[self makeMenu];
  if(selftest)window.alphaValue=.05;
  [window orderFrontRegardless];view.delegate=self;[self syncPlayback];
  daily.state=arc4random()|1u;motion.lastTap=.8;
@@ -483,6 +540,9 @@ static const int heights[]={196,280,392,518};
      suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
    [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(closingTime:)
      name:@"io.github.nailv-desktop.taskbubbles.clockOut" object:@"io.github.nailv-desktop.taskbubbles"
+     suspensionBehavior:NSNotificationSuspensionBehaviorDrop];
+   [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(deskReaction:)
+     name:@"io.github.nailv-desktop.taskbubbles.reaction" object:@"io.github.nailv-desktop.taskbubbles"
      suspensionBehavior:NSNotificationSuspensionBehaviorDrop];
  }
  hitTimer=[NSTimer scheduledTimerWithTimeInterval:1./45 target:self selector:@selector(pointer:) userInfo:nil repeats:YES];
@@ -587,6 +647,27 @@ static const int heights[]={196,280,392,518};
     [self choose:[self->scenarios itemWithTag:SceneStart+2]];
     [self choose:[self->actions itemWithTag:Jump]];
     passed&=self->afterScene==Jump&&!self->hop.active&&!self->theatre.tour;
+    // Exercise the real receiver and dispatch paths with local objects only.
+    // Never broadcast the test to a live desktop pet.
+    auto emit=[&](id value){
+      [self deskReaction:[NSNotification notificationWithName:@"io.github.nailv-desktop.taskbubbles.reaction"
+       object:@"io.github.nailv-desktop.taskbubbles" userInfo:@{@"cue":value}]];
+    };
+    emit(@"note");passed&=self->nextReaction==nil; // A manual scene has priority.
+    self->theatre={};self->afterScene=0;self->release={};self->daily={};
+    self->motion.paused=true;emit(@"done");passed&=self->nextReaction==nil;
+    self->motion.paused=false;self->motion.calm=true;emit(@"message");passed&=self->nextReaction==nil;
+    self->motion.calm=false;
+    emit(@"unrecognized");emit(@1);passed&=self->nextReaction==nil;
+    for(NSString *cue in @[@"note",@"paper",@"message"]){
+      self->lastReaction=0;
+      emit(cue);emit(@"think");
+      [self deliverReaction:CACurrentMediaTime()];
+      if(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion)passed&=!self->theatre.active();
+      else passed&=self->theatre.frame.desk&&self->theatre.frame.id==([cue isEqual:@"message"]?Scene::Reply:Scene::Book);
+      self->theatre={};
+    }
+    fprintf(stderr,"Local reaction dispatch, prop selection, priority and quiet-mode checks %s\n",passed?"passed":"failed");
     fprintf(stderr,"%d scene choices, tour, pause, cancel and queued switch %s\n",sceneCount,passed?"passed":"failed");
     fprintf(stderr,"Closing-time wave, pause and duplicate checks %s\n",passed?"passed":"failed");
     fprintf(stderr,"app test %s, frames=%d, in-place hop (%.1f pt, x drift %.1f), drag, pause, click, double click, 9 actions, idle toggle, transparent panel and menu\n",passed?"passed":"failed",self->drawCount,self->testPeak,self->testDrift);

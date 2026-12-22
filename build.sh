@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 case "${1:-app}" in
-    app|test) mode="${1:-app}" ;;
-    *) echo 'usage: bash build.sh [app|test]' >&2; exit 2 ;;
+    app|test|preview) mode="${1:-app}" ;;
+    *) echo 'usage: bash build.sh [app|test|preview]' >&2; exit 2 ;;
 esac
 if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
     echo "请在 Apple 芯片 Mac 的原生终端中编译。" >&2
@@ -21,6 +21,13 @@ fi
 mkdir -p build
 job="$(mktemp -d "$PWD/build/run.XXXXXX")"
 echo "构建目录  $job"
+if [[ "$mode" = preview ]]; then
+    cp -RX src/overlay "$job/overlay"
+    cp -X "$overlay/Badge.icns" "$overlay/Portrait.png" "$job/overlay/"
+    bash "$job/overlay/build.sh" preview
+    echo "构建完成  $job/overlay/build/奶绿小管家.app"
+    exit 0
+fi
 cp -RX src/. "$job/"
 cp -RX "$pet/Nailv" "$pet/Nailv.icns" "$job/pet/"
 cp -X "$overlay/Badge.icns" "$overlay/Portrait.png" "$job/overlay/"

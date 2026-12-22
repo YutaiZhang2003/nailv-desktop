@@ -5,3 +5,5 @@
 *.moc3 binary
 # Never transform a signed resource on checkout.
 /Mac/*.app/** binary -text !eol
+
+*.mov binary

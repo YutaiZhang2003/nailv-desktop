@@ -204,6 +204,7 @@ struct SceneFrame {
  Scene id=Scene::None;
  double t=0,duration=0,alpha=0,remainingTime=100,zoom=1,dx=0,dy=0,contact=0,canOpacity=0;
  Pt mouse=mousePath(0.);
+ bool desk=false;
  Pt mouseHand()const{return mouse+Pt{-6,-6-18*victory(t)};}
  bool visible()const{return id!=Scene::None&&alpha>0;}
  // The approach and release reuse the rig's eased wrist-roll interval. Only
@@ -350,6 +351,15 @@ struct SceneFrame {
    }
 
    case Scene::Book:{
+    if(desk){
+     z=.944;hand=1.16;start=.075;
+     const double read=span(t,.5,1.18,2.37,2.96);
+     const double nod=beat(t-2.82,.165)-.37*beat(t-3.09,.17);
+     gx=.65*read*wave(t-.13,.81);gy=-.93*read;
+     yaw=5.2*gx;tilt=1.7*w+2.7*gx;pitch=-14*read-8.4*nod;
+     drop=.25*read+.28*nod;smile=span(t,2.39,2.87,3.19,3.61);
+     eyes=1.-.09*read;mouth=.24*smile;blink(1.61);break;
+    }
     const double read=1.-act::shut(t),hide=act::hide(t),peek=act::peek(t);
     const double shock=act::notice(t),slam=beat(t-4.62,.118);
     z=.895;hand=1.16;start=.075;
@@ -367,6 +377,14 @@ struct SceneFrame {
    }
 
    case Scene::Reply:{
+    if(desk){
+     z=.951;hand=1.105;start=.11;
+     const double look=span(t,.41,1.12,2.16,2.93);
+     const double happy=span(t,1.72,2.28,2.74,3.28);
+     gy=-.94*look;gx=.23*wave(t,.92)*look;yaw=5*gx;
+     tilt=-4.1*look+1.17*w;pitch=-12*look+5*happy;drop=.19*look;
+     smile=.77*happy;mouth=.29*happy;blink(.96);break;
+    }
     const double happy=span(t,1.22,1.73,2.47,2.89),lost=act::stunned(t);
     const double reread=span(t,4.42,4.87,5.27,5.65),flinch=beat(t-3.19,.18);
     z=.796;hand=1.105;start=.11;
@@ -456,6 +474,13 @@ struct ScenePlayer {
  void begin(Scene s,bool all=false){
    if(s==Scene::None)return;
    frame={s,0,durations[int(s)]};tour=all&&int(s)<sceneCount;left=100;brake=0;withdraw=.795;
+ }
+ // Short, quiet versions share the two-handed poses, sleeve deformations
+ // and prop anchors. They never enter the gag or the nine-scene tour.
+ void deskCue(Scene s){
+   if(s!=Scene::Book&&s!=Scene::Reply)return;
+   begin(s);
+   frame.desk=true;frame.duration=s==Scene::Book?3.98:3.64;
  }
  void cancel(){
    if(!active()||closing())return;

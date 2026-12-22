@@ -435,6 +435,23 @@ int main(){
  auto base=a.pose;
  int total=0,cancels=0;
  for(int fps:{30,60,120}){
+  for(Scene gesture:{Scene::Book,Scene::Reply}){
+   for(int interrupt:{-1,fps/4,fps,2*fps,3*fps}){
+    ScenePlayer cue;cue.deskCue(gesture);
+    assert(cue.frame.desk&&!cue.tour&&cue.frame.duration<=4);
+    int count=0;
+    Pose pose=base;
+    while(cue.active()){
+     count++;
+     assert(cue.frame.id==gesture&&cue.frame.desk&&count<=fps*4+1);
+     if(count==interrupt){cue.cancel();assert(cue.tick(0,base)==pose);}
+     pose=cue.tick(1./fps,base);
+     for(auto v:pose)assert(std::isfinite(v));
+     if(cue.frame.visible()){rig.evaluate(pose,true);stage.prepare(rig,cue.frame,pose);}
+    }
+    assert(pose==base);
+   }
+  }
   checkCheer(rig,stage,base,fps);
   verifyContacts(rig,stage,base,fps);
   ScenePlayer tour;
