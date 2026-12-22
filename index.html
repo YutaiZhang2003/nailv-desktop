@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="description" content="明前奶绿的非官方 Mac 桌宠。点播 9 个日常动作和 9 个场景动作，用花店弹幕机追踪任务，在花店日历里同步直播与日程。">
+  <meta name="description" content="明前奶绿的非官方 Mac 桌宠。用奶绿小管家记待办、设重复提醒、看花店早晚报，跟踪任务进度。在线体验 18 个动作，下载 v2.0.0。">
   <meta name="theme-color" content="#fffdf6">
   <title>明前奶绿桌宠 · 奶绿花店</title>
   <link rel="icon" href="assets/sprout.svg" type="image/svg+xml">
@@ -30,6 +30,8 @@
   <symbol id="note" viewBox="0 0 24 24"><path d="M9 17.3V6l11-3v12m0-8.6-11 3"/><ellipse cx="6" cy="18" rx="3" ry="2.5" transform="rotate(-20 6 18)" fill="currentColor"/><ellipse cx="17" cy="15" rx="3" ry="2.5" transform="rotate(-20 17 15)" fill="currentColor"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="m5.5 5.5 13 13m0-13-13 13"/></symbol>
   <symbol id="bars" viewBox="0 0 24 24"><path d="M2 5h20M2 12h20M2 19h20"/></symbol>
+  <symbol id="note-book" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="3"/><path d="M3 8h4M3 16h4m3-4 2.5 2.5L17 10"/></symbol>
+  <symbol id="paper" viewBox="0 0 24 24"><path d="M5 21h13a3 3 0 0 0 3-3V4H6v14a2 2 0 1 1-4 0V9h4m4-1h7m-7 5h7m-7 4h4"/></symbol>
   <symbol id="chat" viewBox="0 0 24 24"><path d="M20 12c.7-.9 1-2.7 1-4 0-3-3-5-8-5-4 0-6.2 1.1-7.5 3M3 20.5l.6-3.7a6 6 0 0 1-1.2-3.5C2.4 9.6 5.5 7 11 7s8.5 2.4 8.5 6.3S16 20 11 20c-1.5 0-3-.3-4-.7L3 20.5Z"/><path d="M7.6 13.5h.1m3.2 0h.1m3.1 0h.1" stroke-width="2.5"/></symbol>
   <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4m9-4v4M3 10h18m-13.5 4h1m3.5 0h1m-5.5 3.5h1m3.5 0h1m3.5-3.5h.5"/></symbol>
   <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h2m6 0h10M3 17h10m6 0h2"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
@@ -70,12 +72,12 @@
       <div class="pitch">
         <div class="kicker" lang="en"><svg aria-hidden="true"><use href="#twig"/></svg>Mingqian Nailv<span></span></div>
         <h1 id="title">明前奶绿<em>桌宠</em><svg class="buds" viewBox="0 0 50 44" aria-hidden="true"><path d="M23 40Q17 15 2 19Q1 34 23 40" fill="#a2bd4d"/><path d="M24 40Q23 9 48 5Q48 28 24 40Z" fill="#6d9a3d"/><path d="M24 40Q31 22 41 14" stroke="#bace69" fill="none" stroke-width="2.8" stroke-linecap="round"/></svg></h1>
-        <p>把奶绿的花店，搬到你的 Mac 桌面。<br>陪你工作，提醒日程，一起等奶姐开播。</p>
+        <p>把奶绿的花店，搬到你的 Mac 桌面。<br>一句话记下安排，早晚各有一份小报。</p>
         <div class="ctas">
-          <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 Mac 版</a>
-          <button class="btn secondary" type="button" id="watch" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>观看演示</button>
+          <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 Mac 版</a>
+          <button class="btn secondary" type="button" id="watch" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>9 秒上手</button>
         </div>
-        <div class="requirements"><b>v1.7.4</b><span>macOS 13 及以上</span><span>Apple 芯片</span></div>
+        <div class="requirements"><b>v2.0.0</b><span>macOS 13 及以上</span><span>Apple 芯片</span></div>
       </div>
       <button type="button" id="mascot" aria-label="点一下奶绿，看看她的动作" title="戳戳奶绿">
         <span class="ground"></span>
@@ -189,25 +191,38 @@
   <section class="features section" id="features" aria-labelledby="features-title">
     <div class="wrap feature-grid">
       <div class="feature-copy">
-        <h2 id="features-title">花店小帮手<svg aria-hidden="true"><use href="#twig"/></svg></h2>
+        <h2 id="features-title">花店里的新帮手<svg aria-hidden="true"><use href="#twig"/></svg></h2>
         <div class="options">
           <div class="feature">
-            <h3><button data-shot="chat-bridge" type="button" aria-expanded="true" aria-controls="description-chat"><svg class="icon" aria-hidden="true"><use href="#chat"/></svg>花店弹幕机</button></h3>
-            <p id="description-chat">在同一块任务栏里查看 Codex、ChatGPT、Claude 和 Cowork 的进度。完成卡默认置顶 5 分钟，点一下就能回到会话。</p>
+            <h3><button data-shot="butler" type="button" aria-expanded="true" aria-controls="description-butler"><svg class="icon" aria-hidden="true"><use href="#note-book"/></svg>奶绿小管家</button></h3>
+            <p id="description-butler">说句「明天 18:00 提醒我下班」，确认后写入日历。记待办、找空档也能离线完成。<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.0/docs/garden-2.0.md" target="_blank" rel="noopener">使用指南</a></p>
+          </div>
+          <div class="feature">
+            <h3><button data-shot="brief-morning" type="button" aria-expanded="false" aria-controls="description-brief"><svg class="icon" aria-hidden="true"><use href="#paper"/></svg>花店早晚报</button></h3>
+            <p id="description-brief" hidden>早上看看今天的安排，晚上把还没做完的事移到明天。两份小报都能单独设置时间。
+              <span class="editions" role="group" aria-label="预览两份小报">
+                <button type="button" data-edition="brief-morning" aria-pressed="true">早报 08:00</button>
+                <button type="button" data-edition="brief-evening" aria-pressed="false">晚报 21:00</button>
+              </span>
+            </p>
+          </div>
+          <div class="feature">
+            <h3><button data-shot="chat-bridge" type="button" aria-expanded="false" aria-controls="description-chat"><svg class="icon" aria-hidden="true"><use href="#chat"/></svg>花店弹幕机</button></h3>
+            <p id="description-chat" hidden>在同一块任务栏里查看 Codex、ChatGPT、Claude 和 Cowork 的进度。完成卡默认置顶 5 分钟，点一下就能回到会话。</p>
           </div>
           <div class="feature">
             <h3><button data-shot="calendar" type="button" aria-expanded="false" aria-controls="description-calendar"><svg class="icon" aria-hidden="true"><use href="#calendar"/></svg>花店日历</button></h3>
-            <p id="description-calendar" hidden>选个日期，写下自己的安排。还可以打开「每日同步直播日历」，从 LAPLACE 获取奶绿的直播排期，按你所在的时区提醒。</p>
+            <p id="description-calendar" hidden>单次和重复日程都能改时间。打开「每日同步直播日历」，从 LAPLACE 获取奶绿的直播排期，按你所在的时区提醒。</p>
           </div>
           <div class="feature">
             <h3><button data-shot="settings" type="button" aria-expanded="false" aria-controls="description-settings"><svg class="icon" aria-hidden="true"><use href="#tune"/></svg>花店设置</button></h3>
-            <p id="description-settings" hidden>调节奶绿的大小、视线和待机动作，选好完成卡的保留时间。希望她每天准时报到？勾选「登录 Mac 时启动」就好。</p>
+            <p id="description-settings" hidden>右键奶绿调整大小、视线和待机动作。在「通用」里可以分别开启登录启动和自动检查更新。</p>
           </div>
         </div>
       </div>
-      <button class="visual" type="button" aria-label="放大花店弹幕机示例" aria-haspopup="dialog" data-state="chat-bridge">
+      <button class="visual" type="button" aria-label="放大奶绿小管家示例" aria-haspopup="dialog" data-state="butler">
         <img src="assets/blush.webp" width="368" height="644" alt="" class="mini" loading="lazy">
-        <img src="assets/chat-bridge.png" alt="花店弹幕机中的示例任务和两张置顶完成卡" class="shot" loading="lazy">
+        <img src="assets/butler.png" alt="奶绿在本机生成的下班提醒草稿，确认前可改时间和标题" class="shot" loading="lazy">
         <span class="zoom"><svg class="icon" aria-hidden="true"><use href="#zoom"/></svg></span>
       </button>
     </div>
@@ -220,21 +235,21 @@
         <div class="steps">
           <ol>
             <li><h3>下载并拖入「应用程序」</h3><p>打开 DMG，把「花店桌宠与弹幕机」拖到右侧的 Applications 文件夹，复制完成后推出磁盘映像。</p></li>
-            <li><h3>按需开启提醒和聊天连接</h3><p>从「应用程序」启动。在欢迎窗口勾选想用的功能。只想让奶绿陪你，就点「暂时跳过」。</p></li>
-            <li><h3>给奶绿挑个位置</h3><p>把她拖到桌面一角，单击摇头，双击鼓脸。右键可选「日常动作」和「场景动作」，也能一口气看完九幕小剧场。</p></li>
+            <li><h3>看看奶绿指向哪里</h3><p>从「应用程序」启动。向导会演示对话和日历。下一步可选择早晚报与直播提醒，也可以随时点「跳过设置」。</p></li>
+            <li><h3>试着记下第一件事</h3><p>鼠标移到奶绿帽子的右上方，点气泡，输入「明早九点提醒我取花」。确认后，点日历就能看到它。</p></li>
           </ol>
         </div>
         <div class="get">
-          <button class="screenshot-btn" type="button" aria-label="放大首次设置示例" aria-haspopup="dialog"><img src="assets/guide-welcome.png" alt="首次设置示例，可单独开通直播同步" loading="lazy"><span class="zoom"><svg class="icon" aria-hidden="true"><use href="#zoom"/></svg></span></button>
+          <button class="screenshot-btn" type="button" aria-label="放大首次设置示例" aria-haspopup="dialog"><img src="assets/guide-welcome.png" alt="新版向导，奶绿指向对话和日历图标，下方可选登录启动、检查更新和对话动作" loading="lazy"><span class="zoom"><svg class="icon" aria-hidden="true"><use href="#zoom"/></svg></span></button>
           <div class="downloads">
-            <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 v1.7.4</a>
-            <a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v1.7.4/nailv-desktop-v1.7.4-macOS-arm64.zip">备用 ZIP</a>
+            <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 v2.0.0</a>
+            <a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.zip">备用 ZIP</a>
           </div>
         </div>
       </div>
       <div class="verification">
-        <span>此版本未经 Apple 公证，安装前请核对来源和<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v1.7.4" target="_blank" rel="noopener">校验文件</a>。</span>
-        <button id="copy" class="copy" type="button" data-hash="46964c570d6918e89146a4616600856bdab370e3936691bfed12e23a11bd83b4"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>复制 DMG 校验值</span></button>
+        <span>此版本未经 Apple 公证，安装前请核对来源和<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v2.0.0" target="_blank" rel="noopener">校验文件</a>。</span>
+        <button id="copy" class="copy" type="button" data-hash="03b791d4e46c9053682895a8c2f2a695901d88675640c48d01294651594e75fa"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>复制 DMG 校验值</span></button>
         <code hidden id="hash"></code>
       </div>
     </div>
@@ -242,12 +257,14 @@
   <section id="faq" class="section faq" aria-labelledby="faq-title">
     <div class="wrap">
        <h2 id="faq-title" class="ornament"><svg aria-hidden="true"><use href="#twig"/></svg>常见问题<svg aria-hidden="true"><use href="#twig"/></svg></h2>
-       <details><summary>Windows、Intel Mac 或手机能用吗？</summary><p>目前桌宠应用仅支持 Apple M 系列芯片的 Mac。手机或其他电脑可以在这个网页上和奶绿互动、看演示。桌面程序无需另装 Live2D，也无需配置 API Key。</p></details>
+       <details><summary>Windows、Intel Mac 或手机能用吗？</summary><p>目前桌宠应用仅支持 Apple M 系列芯片的 Mac。手机或其他电脑可以在这个网页上和奶绿互动、看演示。桌宠和本机小管家无需另装 Live2D，也不用填写密钥。</p></details>
        <details><summary>首次打开提示无法验证开发者怎么办？</summary><p>这是本地临时签名的应用。请先核对 GitHub 发布页上的 SHA-256 校验值。确认来源可信后，按照 <a class="textlink" target="_blank" rel="noopener" href="https://support.apple.com/zh-cn/102445">Apple 的指引</a>处理。如果系统提示应用已损坏或包含恶意软件，请停止运行。</p></details>
        <details><summary>怎么让奶绿自己做动作？</summary><p>右键奶绿，选「自然待机」，勾选「待机时随机做动作」。想偶尔看看小剧场，可以再到「场景动作」里勾选「待机时偶尔进入场景」。这样每做两三个日常动作，奶绿就会随机演一幕。若 Mac 开启了「减弱动态效果」，场景需要手动点播。</p></details>
-       <details><summary>聊天功能要哪些权限？</summary><p>桌宠、本地日程、Codex 和本地 Cowork 可跳过窗口授权。普通聊天和云端 Cowork 需要 macOS 27.3 或以上，并在向导中单独授权相应的 Mac 客户端。弹幕机在本机识别会话标题、链接和回复状态，不保存聊天正文。<a class="textlink" target="_blank" rel="noopener" href="https://github.com/YutaiZhang2003/nailv-desktop#聊天窗口授权">查看授权步骤</a></p></details>
+       <details><summary>需要自己的 AI 密钥吗？</summary><p>记录日程、待办、查看早晚报都可以离线使用。AI 闲聊默认关闭，下载包不含密钥。需要时，在对话框切到「AI → 选择模型」，填写你自己的 GPT、Claude、Gemini 或 DeepSeek API 密钥。模型可能收到当前消息、上下文和已启用的相关偏好，请留意 API 费用。<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.0/docs/garden-2.0.md" target="_blank" rel="noopener">查看记忆和隐私设置</a></p></details>
+       <details><summary>可以用微信收提醒吗？</summary><p>可以。在「花店设置 → 连接与授权」绑定本人微信，向 ClawBot 发「报到」。按需开启日历和待办同步、微信提醒和个人日历推送。要收早晚报，再到「奶绿小管家」勾选「微信也收一份」。请保持 Mac 唤醒、联网和弹幕机运行。直播只在 Mac 上提醒。</p></details>
+       <details><summary>弹幕机查看聊天窗口需要哪些权限？</summary><p>桌宠、本地日程、Codex 和本地 Cowork 可跳过窗口授权。普通聊天和云端 Cowork 需要 macOS 27.3 或以上，并在向导中单独授权相应的 Mac 客户端。弹幕机在本机识别会话标题、链接和回复状态，不保存聊天正文。<a class="textlink" target="_blank" rel="noopener" href="https://github.com/YutaiZhang2003/nailv-desktop#聊天窗口授权">查看授权步骤</a></p></details>
        <details><summary>怎样收到奶绿的开播提醒？</summary><p>右键奶绿，进入「花店设置」里的「花店日历」，打开默认关闭的「每日同步直播日历」。联网后可以立即同步，也可以等本地零点自动同步。点选场次可调整提醒时间。提醒时 Mac 需要保持唤醒，弹幕机也要在运行。</p></details>
-       <details><summary>更新会保留我的设置吗？</summary><p>从菜单栏分别退出桌宠和弹幕机，再将新版拖到「应用程序」并选择「替换」。公开版升级会保留原有偏好。也可以在「花店设置」的「通用」页开启自动检查更新。</p></details>
+       <details><summary>更新会保留我的设置吗？</summary><p>从菜单栏分别退出桌宠和弹幕机，再将新版拖到「应用程序」并选择「替换」。公开版升级保留原有偏好。首次升级到 2.0 时会备份个人日程、待办和日常提醒，可从「花店设置 → 奶绿小管家」查看。也可以在「花店设置」的「通用」页开启自动检查更新。</p></details>
     </div>
   </section>
 </main>
@@ -257,6 +274,7 @@
     <p>明前奶绿的非官方同人作品，角色与原有美术设计归各自权利人所有。</p></div>
     <div class="footer-nav">
       <a href="https://github.com/YutaiZhang2003/nailv-desktop" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.0/README.md" target="_blank" rel="noopener">使用说明</a>
       <a href="https://github.com/YutaiZhang2003/nailv-desktop/issues" target="_blank" rel="noopener">反馈问题</a>
       <a href="https://laplace.live/" target="_blank" rel="noopener">LAPLACE</a>
     </div>

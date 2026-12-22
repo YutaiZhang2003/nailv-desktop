@@ -187,8 +187,8 @@
   next.onclick=()=>showScene(scene+1);
   all('.reel').forEach(setupReel);
   $('#watch').onclick=()=>{
-    present('tour','明前奶绿桌宠发布会 · v1.7.4');
-    play('assets/preview.mp4',false);
+    present('tour','奶绿小管家 · 9 秒上手','把鼠标移到奶绿帽子的右上角。点气泡记待办、设提醒，点日历查看或修改安排。');
+    play('assets/preview.mp4',true);
   };
   viewer.addEventListener('keydown',e=>{
     if(viewer.dataset.mode!=='scene'||e.target===player)return;
@@ -213,20 +213,36 @@
     present('image',caption,img.alt);
   }
   const features=all('.feature h3 button'), visual=$('.visual'), shot=$('.shot');
-  const descriptions=['花店弹幕机中的示例任务和两张置顶完成卡','花店日历中的日程与直播排期示例','花店设置中的登录启动和更新选项'];
-  features.forEach((button,index)=>button.onclick=()=>{
+  const previews={
+    butler:['奶绿小管家','奶绿在本机生成的下班提醒草稿，确认前可改时间和标题'],
+    'brief-morning':['花店早报','早报里的今日安排、直播与待办示例'],
+    'brief-evening':['花店晚报','晚报里的今日回顾、待办顺延与明日安排示例'],
+    'chat-bridge':['花店弹幕机','花店弹幕机中的示例任务和两张置顶完成卡'],
+    calendar:['花店日历','花店日历中的日程与直播排期示例'],
+    settings:['花店设置','花店设置中的登录启动和更新选项']
+  };
+  const editions=all('.editions button');
+  function showPreview(key) {
+    const [name,description]=previews[key];
+    visual.dataset.state=key;
+    visual.setAttribute('aria-label','放大'+name+'示例');
+    shot.src='assets/'+key+'.png';
+    shot.alt=description;
+    if(!reduced.matches) shot.animate([{opacity:.35,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:280});
+  }
+  features.forEach(button=>button.onclick=()=>{
     if(button.getAttribute('aria-expanded')==='true') {visual.click();return;}
     for (const item of features){
       item.setAttribute('aria-expanded',String(item===button));
       document.getElementById(item.getAttribute('aria-controls')).hidden=item!==button;
     }
-    visual.dataset.state=button.dataset.shot;
-    visual.setAttribute('aria-label','放大'+button.textContent.trim()+'示例');
-    shot.src='assets/'+button.dataset.shot+'.png';
-    shot.alt=descriptions[index];
-    if(!reduced.matches) shot.animate([{opacity:.35,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:280});
+    showPreview(button.dataset.shot==='brief-morning' ? editions.find(b=>b.getAttribute('aria-pressed')==='true').dataset.edition : button.dataset.shot);
   });
-  visual.onclick=()=>zoom(shot,$('.feature [aria-expanded=true]').textContent.trim());
+  editions.forEach(button=>button.onclick=()=>{
+    editions.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    showPreview(button.dataset.edition);
+  });
+  visual.onclick=()=>zoom(shot,previews[visual.dataset.state][0]);
   $('.screenshot-btn').onclick=()=>zoom($('.screenshot-btn img'),'欢迎来到花店');
   const copy=$('#copy');
   copy.onclick=async()=>{
