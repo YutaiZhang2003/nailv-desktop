@@ -214,7 +214,7 @@
   }
   const features=all('.feature h3 button'), visual=$('.visual'), shot=$('.shot');
   const previews={
-    butler:['奶绿小管家','奶绿在本机生成的下班提醒草稿，确认前可改时间和标题'],
+    butler:['奶绿小管家','奶绿把取花从 09:00 改到 09:30，并设为 09:20 提醒，等待确认'],
     'brief-morning':['花店早报','早报里的今日安排、直播与待办示例'],
     'brief-evening':['花店晚报','晚报里的今日回顾、待办顺延与明日安排示例'],
     'chat-bridge':['花店弹幕机','花店弹幕机中的示例任务和两张置顶完成卡'],

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="description" content="明前奶绿的非官方 Mac 桌宠。用奶绿小管家记待办、设重复提醒、看花店早晚报，跟踪任务进度。在线体验 18 个动作，下载 v2.0.0。">
+  <meta name="description" content="明前奶绿的非官方 Mac 桌宠。用奶绿小管家记待办、设重复提醒、看花店早晚报，跟踪任务进度。在线体验 21 个动作，下载 v2.0.17。">
   <meta name="theme-color" content="#fffdf6">
   <title>明前奶绿桌宠 · 奶绿花店</title>
   <link rel="icon" href="assets/sprout.svg" type="image/svg+xml">
@@ -72,12 +72,12 @@
       <div class="pitch">
         <div class="kicker" lang="en"><svg aria-hidden="true"><use href="#twig"/></svg>Mingqian Nailv<span></span></div>
         <h1 id="title">明前奶绿<em>桌宠</em><svg class="buds" viewBox="0 0 50 44" aria-hidden="true"><path d="M23 40Q17 15 2 19Q1 34 23 40" fill="#a2bd4d"/><path d="M24 40Q23 9 48 5Q48 28 24 40Z" fill="#6d9a3d"/><path d="M24 40Q31 22 41 14" stroke="#bace69" fill="none" stroke-width="2.8" stroke-linecap="round"/></svg></h1>
-        <p>把奶绿的花店，搬到你的 Mac 桌面。<br>一句话记下安排，早晚各有一份小报。</p>
+        <p>把奶绿的花店，搬到你的 Mac 桌面。<br>说声「晚半小时」，奶绿就懂你要改哪件事。</p>
         <div class="ctas">
-          <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 Mac 版</a>
+          <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 Mac 版</a>
           <button class="btn secondary" type="button" id="watch" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>9 秒上手</button>
         </div>
-        <div class="requirements"><b>v2.0.0</b><span>macOS 13 及以上</span><span>Apple 芯片</span></div>
+        <div class="requirements"><b>v2.0.17</b><span>macOS 13 及以上</span><span>Apple 芯片</span></div>
       </div>
       <button type="button" id="mascot" aria-label="点一下奶绿，看看她的动作" title="戳戳奶绿">
         <span class="ground"></span>
@@ -93,14 +93,26 @@
   <section class="section theater" id="actions" aria-labelledby="scene-title">
     <div class="wrap">
       <h2 class="ornament" id="scene-title"><svg aria-hidden="true"><use href="#twig"/></svg>奶绿的小剧场<svg aria-hidden="true"><use href="#twig"/></svg></h2>
-      <p class="sub"><span>右键奶绿，或点菜单栏的小叶子，</span><span>就能点播这 18 个动作。</span></p>
+      <p class="sub"><span>右键奶绿，或点菜单栏的小叶子，</span><span>就能点播这 21 个动作。</span></p>
       <section class="reel" id="daily" aria-labelledby="daily-title">
         <div class="reel-head">
           <h3 id="daily-title"><svg aria-hidden="true"><use href="#teacup"/></svg>日常动作</h3>
-          <p>喝口奶茶，偷偷打个盹。双击桌面上的奶绿，她还会鼓起脸。</p>
-          <button class="play-set" type="button" aria-haspopup="dialog" aria-label="连播日常动作，共38秒"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>连播 9 个<span>38 秒</span></button>
+          <p>新添三个小习惯。整理刘海、撑脸发呆，还有偷偷刷手机。</p>
+          <button class="play-set" type="button" aria-haspopup="dialog" aria-label="连播日常动作，共约56秒"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>连播 12 个<span>56 秒</span></button>
         </div>
         <div class="rail" aria-label="日常动作点播" role="group">
+          <button type="button" class="scene hair" style="--paper:#e5efde;--tint:#477844" data-index="9" data-story="伸手拢一拢刘海，指尖刚离开，发梢又悄悄弹了回来。" aria-label="播放整理刘海" aria-describedby="hair-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/hair.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">整理刘海</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="hair-note">把碎发拨到耳后</span></span>
+          </button>
+          <button type="button" class="scene cheek" style="--paper:#fbe4d5;--tint:#a34f44" data-index="10" data-story="手托着脸，目光慢慢飘远。眨眨眼，又回到了你面前。" aria-label="播放撑脸发呆" aria-describedby="cheek-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/cheek.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">撑脸发呆</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="cheek-note">走神一小会儿</span></span>
+          </button>
+          <button type="button" class="scene scroll" style="--paper:#e4e9fd;--tint:#626aa3" data-index="11" data-story="低头划了两下屏幕，忽然笑了。手机只是动画道具，不会读取消息。" aria-label="播放低头玩手机" aria-describedby="scroll-note" aria-haspopup="dialog">
+            <span class="illustration"><img src="assets/scroll.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
+            <span class="caption"><span class="caption-title">低头玩手机</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="scroll-note">刷到什么啦？</span></span>
+          </button>
           <button type="button" class="scene adjust" style="--paper:#e1f2df;--tint:#538550" data-index="0" data-story="两根手指把镜框轻轻一推，眼神又回到了你身上。" aria-label="播放轻推眼镜" aria-describedby="adjust-note" aria-haspopup="dialog">
             <span class="illustration"><img src="assets/adjust.webp" alt="" width="392" height="686" loading="lazy"><svg class="shine" aria-hidden="true"><use href="#spark"/></svg></span>
             <span class="caption"><span class="caption-title">轻推眼镜</span><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span class="note" id="adjust-note">镜框又滑下来了</span></span>
@@ -195,7 +207,7 @@
         <div class="options">
           <div class="feature">
             <h3><button data-shot="butler" type="button" aria-expanded="true" aria-controls="description-butler"><svg class="icon" aria-hidden="true"><use href="#note-book"/></svg>奶绿小管家</button></h3>
-            <p id="description-butler">说句「明天 18:00 提醒我下班」，确认后写入日历。记待办、找空档也能离线完成。<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.0/docs/garden-2.0.md" target="_blank" rel="noopener">使用指南</a></p>
+            <p id="description-butler">刚记下明早九点取花，又想多睡一会儿？接着说「晚半小时」「提前十分钟叫我」。确认后，奶绿会在 09:20 提醒你，09:30 取花。<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.17/docs/garden-2.0.md" target="_blank" rel="noopener">使用指南</a></p>
           </div>
           <div class="feature">
             <h3><button data-shot="brief-morning" type="button" aria-expanded="false" aria-controls="description-brief"><svg class="icon" aria-hidden="true"><use href="#paper"/></svg>花店早晚报</button></h3>
@@ -222,7 +234,7 @@
       </div>
       <button class="visual" type="button" aria-label="放大奶绿小管家示例" aria-haspopup="dialog" data-state="butler">
         <img src="assets/blush.webp" width="368" height="644" alt="" class="mini" loading="lazy">
-        <img src="assets/butler.png" alt="奶绿在本机生成的下班提醒草稿，确认前可改时间和标题" class="shot" loading="lazy">
+        <img src="assets/butler.png" alt="奶绿把取花从 09:00 改到 09:30，并设为 09:20 提醒，等待确认" class="shot" loading="lazy">
         <span class="zoom"><svg class="icon" aria-hidden="true"><use href="#zoom"/></svg></span>
       </button>
     </div>
@@ -236,20 +248,20 @@
           <ol>
             <li><h3>下载并拖入「应用程序」</h3><p>打开 DMG，把「花店桌宠与弹幕机」拖到右侧的 Applications 文件夹，复制完成后推出磁盘映像。</p></li>
             <li><h3>看看奶绿指向哪里</h3><p>从「应用程序」启动。向导会演示对话和日历。下一步可选择早晚报与直播提醒，也可以随时点「跳过设置」。</p></li>
-            <li><h3>试着记下第一件事</h3><p>鼠标移到奶绿帽子的右上方，点气泡，输入「明早九点提醒我取花」。确认后，点日历就能看到它。</p></li>
+            <li><h3>试着记下第一件事</h3><p>鼠标移到奶绿帽子的右上方，点气泡，输入「明早九点提醒我取花」。试试再说「晚半小时」。确认后，点日历就能看到新的时间。</p></li>
           </ol>
         </div>
         <div class="get">
           <button class="screenshot-btn" type="button" aria-label="放大首次设置示例" aria-haspopup="dialog"><img src="assets/guide-welcome.png" alt="新版向导，奶绿指向对话和日历图标，下方可选登录启动、检查更新和对话动作" loading="lazy"><span class="zoom"><svg class="icon" aria-hidden="true"><use href="#zoom"/></svg></span></button>
           <div class="downloads">
-            <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 v2.0.0</a>
-            <a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.zip">备用 ZIP</a>
+            <a class="btn primary" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.dmg"><svg class="icon" aria-hidden="true"><use href="#apple"/></svg>下载 v2.0.17</a>
+            <a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.zip">备用 ZIP</a>
           </div>
         </div>
       </div>
       <div class="verification">
-        <span>此版本未经 Apple 公证，安装前请核对来源和<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v2.0.0" target="_blank" rel="noopener">校验文件</a>。</span>
-        <button id="copy" class="copy" type="button" data-hash="03b791d4e46c9053682895a8c2f2a695901d88675640c48d01294651594e75fa"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>复制 DMG 校验值</span></button>
+        <span>此版本未经 Apple 公证，安装前请核对来源和<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v2.0.17" target="_blank" rel="noopener">校验文件</a>。</span>
+        <button id="copy" class="copy" type="button" data-hash="9ef43c853c7a5509593223de3aef3d66e9d3c43f52d29ba91ff17421793924f7"><svg class="icon" aria-hidden="true"><use href="#copy-icon"/></svg><span>复制 DMG 校验值</span></button>
         <code hidden id="hash"></code>
       </div>
     </div>
@@ -260,7 +272,8 @@
        <details><summary>Windows、Intel Mac 或手机能用吗？</summary><p>目前桌宠应用仅支持 Apple M 系列芯片的 Mac。手机或其他电脑可以在这个网页上和奶绿互动、看演示。桌宠和本机小管家无需另装 Live2D，也不用填写密钥。</p></details>
        <details><summary>首次打开提示无法验证开发者怎么办？</summary><p>这是本地临时签名的应用。请先核对 GitHub 发布页上的 SHA-256 校验值。确认来源可信后，按照 <a class="textlink" target="_blank" rel="noopener" href="https://support.apple.com/zh-cn/102445">Apple 的指引</a>处理。如果系统提示应用已损坏或包含恶意软件，请停止运行。</p></details>
        <details><summary>怎么让奶绿自己做动作？</summary><p>右键奶绿，选「自然待机」，勾选「待机时随机做动作」。想偶尔看看小剧场，可以再到「场景动作」里勾选「待机时偶尔进入场景」。这样每做两三个日常动作，奶绿就会随机演一幕。若 Mac 开启了「减弱动态效果」，场景需要手动点播。</p></details>
-       <details><summary>需要自己的 AI 密钥吗？</summary><p>记录日程、待办、查看早晚报都可以离线使用。AI 闲聊默认关闭，下载包不含密钥。需要时，在对话框切到「AI → 选择模型」，填写你自己的 GPT、Claude、Gemini 或 DeepSeek API 密钥。模型可能收到当前消息、上下文和已启用的相关偏好，请留意 API 费用。<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.0/docs/garden-2.0.md" target="_blank" rel="noopener">查看记忆和隐私设置</a></p></details>
+       <details><summary>明天出门要带伞吗？</summary><p>在「本机」对话里直接问奶绿。可以手动选常用城市，也可以允许在查询时使用 Mac 位置。天气需要联网，向 Open-Meteo 发送地名或地点坐标，Mac 定位坐标取整到 0.1° 后再发送。无需 AI 密钥。</p></details>
+       <details><summary>需要自己的 AI 密钥吗？</summary><p>对话改期、记待办和早晚报都能在本机完成。AI 闲聊默认关闭，下载包不含密钥。需要时，在对话框切到「AI → 选择模型」，填写你自己的 GPT、Claude、Gemini 或 DeepSeek API 密钥。模型可能收到当前消息、上下文和已启用的相关偏好，请留意 API 费用。若在「资料室」开启「聊天时自动查资料」，奶绿口吻下的 AI 闲聊可用预设关键词查找 LAPLACE 公开资料，相关片段会发给模型。<a class="textlink" href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.17/docs/garden-2.0.md" target="_blank" rel="noopener">查看记忆和隐私设置</a></p></details>
        <details><summary>可以用微信收提醒吗？</summary><p>可以。在「花店设置 → 连接与授权」绑定本人微信，向 ClawBot 发「报到」。按需开启日历和待办同步、微信提醒和个人日历推送。要收早晚报，再到「奶绿小管家」勾选「微信也收一份」。请保持 Mac 唤醒、联网和弹幕机运行。直播只在 Mac 上提醒。</p></details>
        <details><summary>弹幕机查看聊天窗口需要哪些权限？</summary><p>桌宠、本地日程、Codex 和本地 Cowork 可跳过窗口授权。普通聊天和云端 Cowork 需要 macOS 27.3 或以上，并在向导中单独授权相应的 Mac 客户端。弹幕机在本机识别会话标题、链接和回复状态，不保存聊天正文。<a class="textlink" target="_blank" rel="noopener" href="https://github.com/YutaiZhang2003/nailv-desktop#聊天窗口授权">查看授权步骤</a></p></details>
        <details><summary>怎样收到奶绿的开播提醒？</summary><p>右键奶绿，进入「花店设置」里的「花店日历」，打开默认关闭的「每日同步直播日历」。联网后可以立即同步，也可以等本地零点自动同步。点选场次可调整提醒时间。提醒时 Mac 需要保持唤醒，弹幕机也要在运行。</p></details>
@@ -274,7 +287,7 @@
     <p>明前奶绿的非官方同人作品，角色与原有美术设计归各自权利人所有。</p></div>
     <div class="footer-nav">
       <a href="https://github.com/YutaiZhang2003/nailv-desktop" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.0/README.md" target="_blank" rel="noopener">使用说明</a>
+      <a href="https://github.com/YutaiZhang2003/nailv-desktop/blob/v2.0.17/README.md" target="_blank" rel="noopener">使用说明</a>
       <a href="https://github.com/YutaiZhang2003/nailv-desktop/issues" target="_blank" rel="noopener">反馈问题</a>
       <a href="https://laplace.live/" target="_blank" rel="noopener">LAPLACE</a>
     </div>
