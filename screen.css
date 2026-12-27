@@ -246,7 +246,6 @@ footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:2
 footer .brand{width:max-content;font-size:1.34rem}
 footer p{font-size:.9rem;color:#616e56;line-height:1.8;margin-top:.5rem;text-wrap:balance}
 .footer-nav{white-space:nowrap;font-size:.97rem;gap:1.6rem;font-weight:600}
-.footer-nav span{display:flex;gap:inherit}
 .footer-nav a{display:flex;align-items:center;min-height:44px}
 body:has(dialog[open]){overflow:hidden}
 dialog{padding:0;border:0;border-radius:25px;color:var(--ink);background:var(--paper);width:min(94vw,940px);max-height:93dvh;box-shadow:0 18px 70px #172c1b45;overscroll-behavior:contain}
