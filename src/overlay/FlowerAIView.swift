@@ -149,17 +149,77 @@ struct FlowerModelSettings:View {
     }
 }
 
+struct FlowerSourceBadge:View {
+    let source:FlowerRecall
+    @State private var expanded=false
+    var body:some View {
+        Button {expanded=true} label:{
+            HStack(spacing:5) {
+                Image(systemName:source.message==nil ? "book.closed":"info.circle")
+                Text(source.label).lineLimit(1)
+                Image(systemName:"chevron.right").font(.system(size:9,weight:.semibold))
+            }
+            .font(.system(size:11.5,weight:.medium)).padding(.horizontal,9).padding(.vertical,5)
+            .foregroundColor(.moss).background(Color.sidebar,in:Capsule())
+        }
+        .buttonStyle(.plain).help("查看这次回复参考的资料")
+        .popover(isPresented:$expanded,arrowEdge:.bottom) {
+            FlowerSourceDetails(source:source)
+        }
+    }
+}
+
+struct FlowerSourceDetails:View {
+    let source:FlowerRecall
+    private var details:some View {
+        VStack(alignment:.leading,spacing:10) {
+            if let message=source.message {
+                Text(message).foregroundColor(.muted)
+            }
+            if let note=source.local {
+                Text("本机设定").fontWeight(.semibold).foregroundColor(.moss)
+                Text(verbatim:note)
+            }
+            ForEach(source.hits) { hit in
+                Divider()
+                Text(source.plan.index.rawValue+(hit.date.isEmpty ? "":"  ·  "+hit.date))
+                    .fontWeight(.semibold).foregroundColor(.moss)
+                Text(verbatim:hit.text).lineSpacing(2)
+            }
+        }.textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+            .frame(maxWidth:.infinity,alignment:.leading)
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label(source.plan.term,systemImage:"books.vertical").font(.system(size:15,weight:.semibold)).foregroundColor(.moss)
+            ViewThatFits(in:.vertical) {
+                details
+                ScrollView {details}
+            }.frame(maxHeight:260)
+            if !source.hits.isEmpty {
+                HStack {
+                    Text(source.plan.isStream ? "直播摘要 · 日期按北京时间":"公开角色资料").foregroundColor(.muted)
+                    Spacer()
+                    Link("LAPLACE ↗",destination:URL(string:"https://laplace.live/eidolon/mcp")!)
+                }.font(.system(size:11.5))
+            }
+        }.font(.system(size:13)).padding(16).frame(width:310)
+            .foregroundColor(.ink).background(Color.paper).tint(.tintLeaf)
+    }
+}
+
 struct FlowerLookupView:View {
+    @ObservedObject var chat:FlowerChat
     let use:(String)->Void
     @Environment(\.dismiss) private var dismiss
     @State private var query=""
-    @State private var index=FlowerKnowledge.Index.character
+    @State private var index:FlowerKnowledge.Index?
     @State private var hits=[FlowerKnowledge.Hit]()
     @State private var message:String?
     @State private var task:Task<Void,Never>?
     @FocusState private var typing:Bool
     private func search() {
-        guard task==nil,!query.isEmpty else {return}
+        guard let index,task==nil,!query.isEmpty else {return}
         hits=[];message=nil
         let q=query,kind=index
         task=Task { @MainActor in
@@ -176,32 +236,64 @@ struct FlowerLookupView:View {
         }
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:13) {
+        VStack(alignment:.leading,spacing:12) {
             HStack {
                 Label("花店资料室",systemImage:"books.vertical").font(.system(size:18,weight:.bold)).foregroundColor(.moss)
                 Spacer()
                 Link("LAPLACE ↗",destination:URL(string:"https://laplace.live/eidolon/mcp")!).font(.system(size:12))
             }
+            VStack(alignment:.leading,spacing:5) {
+                Toggle(isOn:Binding(get:{chat.automaticRecall},set:chat.setAutomaticRecall)) {
+                    Text("聊天时自动查资料").font(.system(size:14,weight:.semibold))
+                }.toggleStyle(.switch).controlSize(.small)
+                Text("奶绿口吻下，Mac 和微信只用预设关键词查 LAPLACE。相关片段会交给所选模型。")
+                    .font(.system(size:12)).foregroundColor(.muted).fixedSize(horizontal:false,vertical:true)
+            }.padding(12).frame(maxWidth:.infinity,alignment:.leading).background(Color.sidebar,in:RoundedRectangle(cornerRadius:12))
             Picker("资料类别",selection:$index) {
-                ForEach(FlowerKnowledge.Index.allCases) { source in Text(source.rawValue).tag(source) }
+                Text("本机设定").tag(nil as FlowerKnowledge.Index?)
+                ForEach(FlowerKnowledge.Index.allCases) { source in Text(source.rawValue).tag(Optional(source)) }
             }.pickerStyle(.segmented).labelsHidden().disabled(task != nil)
-                .onChange(of:index) { _ in hits=[];message=nil }
+                .onChange(of:index) { _ in hits=[];message=nil;query="";typing=true }
             HStack {
-                TextField(index == .character ? "比如「店长 坚果」":"比如「健身环大冒险」",text:$query)
+                TextField(index == nil ? "筛选本机设定，比如「店长」":index == .character ? "比如「店长 坚果」":"比如「健身环大冒险」",text:$query)
                     .textFieldStyle(.roundedBorder).controlSize(.large).focused($typing)
                     .onSubmit(search).disabled(task != nil).onChange(of:query){ _ in hits=[];message=nil }
-                Button("查询") {search()}.buttonStyle(.borderedProminent).disabled(query.isEmpty || task != nil)
+                if index != nil {
+                    Button("联网查询") {search()}.buttonStyle(.borderedProminent).disabled(query.isEmpty || task != nil)
+                }
             }
             ScrollView {
-                if task != nil {
+                if index==nil {
+                    let topics=FlowerSubject.allCases.filter { topic in
+                        guard let note=topic.note else {return false}
+                        let key=query.precomposedStringWithCompatibilityMapping.filter{!$0.isWhitespace}
+                        return key.isEmpty || ([topic.rawValue,note]+topic.terms).contains {
+                            $0.filter{!$0.isWhitespace}.localizedCaseInsensitiveContains(key)
+                        }
+                    }
+                    if topics.isEmpty {
+                        Text("本机没找到。可以切到角色资料或直播片段查询。").foregroundColor(.muted).padding(.top,32)
+                    } else {
+                        VStack(alignment:.leading,spacing:9) {
+                            ForEach(topics,id:\.self) { topic in
+                                VStack(alignment:.leading,spacing:5) {
+                                    Text(topic.rawValue).fontWeight(.semibold).foregroundColor(.moss)
+                                    Text(verbatim:topic.note ?? "").textSelection(.enabled).lineSpacing(2)
+                                        .fixedSize(horizontal:false,vertical:true)
+                                }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                                    .background(Color.card,in:RoundedRectangle(cornerRadius:12))
+                            }
+                        }.font(.system(size:13))
+                    }
+                } else if task != nil {
                     ProgressView("翻找资料中…").controlSize(.small).padding(.top,70)
                 } else if hits.isEmpty {
                     VStack(spacing:13) {
                         Image(systemName:"text.magnifyingglass").font(.system(size:32)).foregroundColor(.moss)
                         Text(message ?? "输入关键词，查找角色资料或直播回忆。")
                             .multilineTextAlignment(.center).foregroundColor(.muted).fixedSize(horizontal:false,vertical:true)
-                    }.padding(.top,65).padding(.horizontal,20).frame(maxWidth:.infinity)
-                } else {
+                    }.padding(.top,40).padding(.horizontal,20).frame(maxWidth:.infinity)
+                } else if let index {
                     VStack(spacing:10) {
                         ForEach(hits) { hit in
                             VStack(alignment:.leading,spacing:7) {
@@ -221,12 +313,12 @@ struct FlowerLookupView:View {
             }
             Divider()
             HStack(alignment:.center) {
-                Text("只将本次关键词发给 LAPLACE。选中后可编辑，在 AI 模式发送才会交给模型。")
+                Text(index==nil ? "查看和筛选本机设定不联网，也不消耗模型额度。":"手动查询会把输入的关键词发给 LAPLACE。选中的内容可在发送前编辑。")
                     .font(.system(size:12)).foregroundColor(.muted).fixedSize(horizontal:false,vertical:true)
                 Spacer()
                 Button("关闭") {dismiss()}.keyboardShortcut(.cancelAction)
             }
-        }.padding(22).frame(width:405,height:462)
+        }.padding(20).frame(width:405,height:495)
             .background(Color.paper).foregroundColor(.ink).tint(.tintLeaf)
             .onAppear{typing=true}.onDisappear{task?.cancel()}
     }

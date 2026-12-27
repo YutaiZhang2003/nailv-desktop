@@ -8,6 +8,9 @@ struct ButlerLine:Identifiable {
     let text:String
     var provider:String?
     var draft=false
+    var weather:WeatherReport?
+    var offersWeather=false
+    var recall:FlowerRecall?
 
     // A presentation-only merge. Only FlowerChat's private history can be sent.
     static func transcript(local:[Self],ai:[Self])->[Self] {
@@ -18,6 +21,8 @@ struct ButlerLine:Identifiable {
 enum ButlerPlan:Equatable {
     case undo(GardenChange)
     case carry([GardenTodo],GardenDay)
+    case shopping([GardenTodo])
+    case rest([ReminderRule],GardenDay)
     case event(FlowerEvent)
     case revise(FlowerEvent,FlowerEvent)
     case removeEvent(FlowerEvent)
@@ -31,6 +36,8 @@ enum ButlerPlan:Equatable {
         switch self {
         case .undo:return "撤销上一步"
         case .carry:return "延期到明天"
+        case .shopping:return "加入待办"
+        case .rest:return "仅今天暂停"
         case .event:return "添加提醒"
         case .revise:return "修改日程"
         case .removeEvent(let item):return item.recurrence == nil ? "删除日程":"删除整组日程"
@@ -48,6 +55,8 @@ enum ButlerPlan:Equatable {
         switch self {
         case .undo(let step):return step.title
         case .carry(let items,_):return "\(items.count) 项未完成待办"
+        case .shopping(let rows):return rows.map{String($0.title.dropFirst())}.joined(separator:"、")
+        case .rest(let rows,_):return rows.map{$0.timeLabel+" "+$0.activity.spec.title}.joined(separator:"、")
         case .event(let item),.revise(_,let item),.removeEvent(let item),.skip(let item):return item.title
         case .add(let item),.edit(_,let item),.removeTask(let item):return item.title
         case .routine(let kind,_,_,_,_):return kind.spec.title
@@ -56,10 +65,36 @@ enum ButlerPlan:Equatable {
     func subtitle(in cal:Calendar) -> String {
         func display(_ d:GardenDay) -> String { "\(d.year) 年 \(d.month) 月 \(d.day) 日" }
         switch self {
+        case .rest(_,let day):return display(day)+" · 下次工作日照常提醒"
         case .undo(let step):return "撤销「"+step.detail+"」· 已发出的通知无法收回"
         case .carry(let items,_):return items.prefix(3).map(\.title).joined(separator:"、")+(items.count>3 ? " 等":"")
+        case .shopping(let rows):
+            guard let first=rows.first else {return ""}
+            return display(first.day)+" · \(rows.count) 项，可分别勾选"
         case .event(let item),.revise(_,let item),.removeEvent(let item),.skip(let item):
-            let when=display(GardenDay(item.start,in:cal))+"  "+ReminderSchedule.clock(item.start)+" · "+FlowerEvent.label(item.lead)
+            let time=ReminderSchedule.clock(item.start)
+            let date=display(GardenDay(item.start,in:cal))
+            var when=date+"  "+time
+            var lead=FlowerEvent.label(item.lead)
+            var leadChanged=false
+            if case .revise(let old,_) = self {
+                if old.start != item.start {
+                    let oldTime=ReminderSchedule.clock(old.start)
+                    if cal.isDate(old.start,inSameDayAs:item.start) {
+                        when=date+"  "+oldTime+" → "+time
+                    } else {
+                        when="原定 "+display(GardenDay(old.start,in:cal))+"  "+oldTime+"\n改为 "+when
+                    }
+                }
+                if old.lead != item.lead {leadChanged=true;lead=FlowerEvent.label(old.lead)+" → "+lead}
+                if old.title != item.title {when="原日程「"+old.title+"」\n"+when}
+            }
+            when+=(item.lead>0 || leadChanged ? "\n":" · ")+lead
+            if item.lead>0 {
+                let day=cal.isDate(item.planned,inSameDayAs:item.start) ? "":"前一天 "
+                when+=" · "+day+ReminderSchedule.clock(item.planned)+" 提醒"
+            }
+            if let trip=item.trip {when+="\n"+trip.note}
             return item.recurrence.map { $0.summary+"\n"+when } ?? when
         case .add(let item),.edit(_,let item),.removeTask(let item):
             return display(item.day)+" · "+item.priority.name+"优先级"
@@ -70,11 +105,26 @@ enum ButlerPlan:Equatable {
 }
 
 private struct ButlerDraft {
+    var original:FlowerEvent?
+    var pendingDirection:Int?
+    var pendingOrigin:Int?
+    var pendingAlert=false
+    var approximate=false
+    var waitingMeal=false
+    var waitingTravel=false
+    var trip:FlowerTrip?
     var todo = false
     var title = ""
     var time = ButlerTime()
     var repeating:ButlerRepeat?
     var priority = GardenPriority.normal
+    init() {}
+    init(editing old:FlowerEvent, proposed:FlowerEvent,cal:Calendar) {
+        original=old
+        title=proposed.title
+        time=ButlerTime(event:proposed,cal:cal)
+        trip=proposed.trip
+    }
 }
 
 // Only this session keeps the dialogue. The persistent boundaries are the
@@ -84,13 +134,26 @@ private struct ButlerDraft {
     let todos:GardenTodos
     let schedule:ReminderSchedule
     private let fromWeixin:Bool
+    let weather:FlowerWeather
+    @Published var weatherSetup:WeatherQuestion?
+    @Published private(set) var weatherBusy=false
+    private var weatherTask:Task<Void,Never>?
     @Published private(set) var lines:[ButlerLine] = []
     @Published private(set) var proposal:ButlerPlan?
     @Published private var draft:ButlerDraft?
+    // A single acknowledged local write, scoped to this UI or this phone.
+    // It is never recovered from a transcript or inferred from calendar order.
+    private var recent:(event:FlowerEvent,savedAt:Date)?
+    // Keep only the time being inspected, never a list of event titles.
+    private var lastCheck:(time:ButlerTime,at:Date)?
+    private var lastShopping:(day:GardenDay,at:Date)?
+    private var lifeTurn:Date?
+    func endFollowUp() {recent=nil;lastCheck=nil;lastShopping=nil;lifeTurn=nil}
     @Published private(set) var today = GardenDay(Date())
     @Published var focusRequest = 0
     @Published var memoryRequest = 0
     func invalidateDraft() {
+        endFollowUp()
         guard inProgress else {return}
         resetDraft()
         say("刚刚恢复了本机备份。请重新核对日程，原草稿没有写入。")
@@ -99,9 +162,11 @@ private struct ButlerDraft {
     var onRoutineChange:(()->Void)?
     private var zone = FlowerCalendar.calendar.timeZone.identifier
     var inProgress:Bool { draft != nil || proposal != nil }
+    var waitingForInterval:Bool {draft?.pendingDirection != nil || draft?.pendingAlert == true}
 
-    init(diary:FlowerCalendar, todos:GardenTodos, schedule:ReminderSchedule, fromWeixin:Bool = false) {
+    init(diary:FlowerCalendar, todos:GardenTodos, schedule:ReminderSchedule, fromWeixin:Bool = false,weather:FlowerWeather?=nil) {
         self.fromWeixin=fromWeixin
+        self.weather=weather ?? FlowerWeather(phone:fromWeixin)
         self.diary = diary
         self.todos = todos
         self.schedule = schedule
@@ -112,8 +177,10 @@ private struct ButlerDraft {
     func refresh(now:Date = Date()) {
         let current = FlowerCalendar.calendar.timeZone.identifier
         today = GardenDay(now)
+        if let recent, !(0...600).contains(now.timeIntervalSince(recent.savedAt)) {endFollowUp()}
         if current != zone {
             zone = current
+            endFollowUp()
             if inProgress {
                 resetDraft()
                 say("Mac 时区换了。刚才的草稿没有保存，请按新的本地时间再说一次。")
@@ -124,16 +191,66 @@ private struct ButlerDraft {
         lines.append(ButlerLine(fromMe:mine,text:text))
         if lines.count > 60 { lines.removeFirst(lines.count-60) }
     }
-    private func resetDraft() { draft=nil; proposal=nil }
-    func clear() { lines=[]; resetDraft() }
+    private func resetDraft() { draft=nil; proposal=nil; endFollowUp() }
+    func clear() {
+        stopWeather()
+        weatherSetup=nil
+        weather.clear()
+        lines=[]
+        resetDraft()
+    }
+    func stopWeather() {
+        weatherTask?.cancel()
+        weatherTask=nil
+        weatherBusy=false
+    }
+    func endWeatherTopic() {
+        stopWeather()
+        weather.endTopic()
+    }
+    func selectWeather(_ choice:FlowerWeather.Source?,question:WeatherQuestion,now:Date=Date()) {
+        guard !fromWeixin else {return}
+        stopWeather()
+        weather.select(choice)
+        weatherSetup=nil
+        endFollowUp()
+        if choice != nil {lookupWeather(question,now:now)}
+        else {say("已经清除常用地点。下次查天气时可以重新选。")}
+    }
+    private func lookupWeather(_ question:WeatherQuestion,now:Date) {
+        stopWeather()
+        if weather.needsSelection(question,now:now) {weatherSetup=question;return}
+        weatherBusy=true
+        weatherTask=Task { [weak self,weather] in
+            defer {
+                if !Task.isCancelled {self?.weatherBusy=false;self?.weatherTask=nil}
+            }
+            do {
+                let result=try await weather.query(question,now:now)
+                guard !Task.isCancelled,let self else {return}
+                self.say(result.text)
+                self.lines[self.lines.count-1].weather=result
+            } catch {
+                guard !Task.isCancelled else {return}
+                self?.say((error as? WeatherIssue)?.message ?? WeatherIssue.unavailable.message)
+            }
+        }
+    }
     // The phone only keeps its short-lived proposal, not a second transcript.
     func takeReply() -> String {
         defer { lines.removeAll() }
         return lines.last(where:{ !$0.fromMe })?.text ?? ""
     }
-    func reportPlanning(_ question:String, result:String) {
+    func reportPlanning(_ question:String, result:String,event:FlowerEvent?=nil,now:Date=Date()) {
+        endFollowUp()
+        if !inProgress,let event {remember(event,now:now)}
         say(question,mine:true)
         say(result)
+    }
+    private func remember(_ event:FlowerEvent,now:Date) {
+        guard !event.isLive,event.recurrence==nil,
+              let saved=diary.events.first(where:{$0.id==event.id}) else {return}
+        recent=(saved,now)
     }
     func cancel() {
         resetDraft()
@@ -148,6 +265,16 @@ private struct ButlerDraft {
         diary.history.phone=fromWeixin
         defer {diary.history.phone=previous}
         switch plan {
+        case .rest(let alerts,let day):
+            guard day==today,schedule.quietWorkday(alerts,now:now) else {say("提醒或日期已经变了，没有暂停。");return}
+            onRoutineChange?()
+            say("今天的工作提醒已暂停，其他提醒照常。说「撤销」可以恢复。")
+        case .shopping(let rows):
+            guard let first=rows.first,todos.buy(rows,now:now) else {
+                say("日期已过、清单有重名或暂时无法保存。这一批都没添加，请核对后再试。");return
+            }
+            lastShopping=(first.day,now)
+            say(rows.count==1 ? "已把「\(first.title)」放进待办。":"\(rows.count) 项都放进待办啦，可以分别勾选。说「撤销」能一起撤回。")
         case .undo(let step):
             guard diary.history.undo(step.id,fromPhone:fromWeixin) else {say("内容已经变动，未撤销。请核对最新日程。");return}
             onRoutineChange?()
@@ -170,7 +297,13 @@ private struct ButlerDraft {
             guard diary.save(item,now:now,replacing:old,select:!fromWeixin) else {
                 say("花店日历暂时无法写入，请在日历里检查一下。");return
             }
-            say((old == nil ? "记好啦" : "改好啦")+"，\(GardenDay(item.start).label(now:now)) \(ReminderSchedule.clock(item.start))「\(item.title)」· \(item.recurrenceNote)\(FlowerEvent.label(item.lead))。")
+            remember(item,now:now)
+            if item.recurrence==nil {
+                let notice=item.lead>0 ? "，"+callTime(item,now:now)+" 叫你":item.lead<0 ? "，不弹提醒":""
+                say((old == nil ? "记好啦" : "改好啦")+"，\(GardenDay(item.start).label(now:now)) \(ReminderSchedule.clock(item.start)) \(item.title)\(notice)。")
+            } else {
+                say((old == nil ? "记好啦" : "改好啦")+"，\(GardenDay(item.start).label(now:now)) \(ReminderSchedule.clock(item.start))「\(item.title)」· \(item.recurrenceNote)\(FlowerEvent.label(item.lead))。")
+            }
         case .skip(let old):
             guard diary.except(old,now:now) else {say("日程已变动，请重新查看。");return}
             say("已跳过本次「"+old.title+"」，之后仍会照常提醒。")
@@ -202,6 +335,7 @@ private struct ButlerDraft {
     }
 
     private func agenda(_ day:Date,now:Date) {
+        if !inProgress {lastCheck=(ButlerTime(day:GardenDay(day)),now)}
         var rows = diary.events(on:day).filter{ !fromWeixin || !$0.isLive }.map { ($0.start, ($0.isLive ? "直播 · " : $0.recurrenceNote)+$0.title) }
         for rule in schedule.rules where rule.runs(on:day) {
             rows.append((rule.scheduled(on:day),rule.activity.spec.title))
@@ -214,6 +348,78 @@ private struct ButlerDraft {
         if todos.locked { text.append("待办暂时无法读取。") }
         let word = when.label(now:now)
         say(text.isEmpty ? word+"还没有安排。":word+"的安排\n"+text.joined(separator:"\n"))
+    }
+
+    // Only short, explicit questions can inherit an availability check.
+    // A new reminder, a change of subject, or an open draft takes precedence.
+    func agendaFollowUp(_ input:String,now:Date=Date())->ButlerTime? {
+        let cal=FlowerCalendar.calendar
+        guard !inProgress,input.count<=36,let prior=lastCheck,(0..<600).contains(now.timeIntervalSince(prior.at)),
+              cal.isDate(prior.at,inSameDayAs:now),zone==cal.timeZone.identifier else {return nil}
+        var s=ButlerLanguage.opening(input).filter{!$0.isWhitespace}
+        let connected=s.takePhrase("^那(?:么)?[,]?") != nil || s.hasSuffix("呢")
+        _=s.takePhrase("呢$")
+        let clarifying=(1...11).contains(prior.time.hour ?? 0) && prior.time.period.isEmpty
+        guard connected || clarifying else {return nil}
+        if let question=ButlerLanguage.agendaWindow(s) {s=question}
+        guard !s.isEmpty,s.range(of:"提前|推迟|改|提醒|叫我|以后|分钟|小时|日程|待办|记住",options:.regularExpression)==nil else {return nil}
+        var when=ButlerTime()
+        guard (try? when.read(&s,now:now,cal:cal)) != nil,s.isEmpty,when.lead==0,when.day != nil || when.hasTime else {return nil}
+        when.day=when.day ?? prior.time.day
+        if !when.hasTime || (clarifying && when.hour==nil) {
+            when.hour=prior.time.hour
+            when.minute=prior.time.minute
+            if when.period.isEmpty {when.period=prior.time.period}
+        } else if let h=when.hour,(1...11).contains(h),when.period.isEmpty {
+            if let earlier=try? prior.time.clockHour() {when.period=earlier>=12 ? "下午":"上午"}
+            else if prior.time.hour==nil {when.period=prior.time.period}
+        }
+        return when
+    }
+
+    // Read-only, sharing the planner's rules for duration, cross-midnight
+    // events, routine alerts, and broadcasts which do not block availability.
+    private func showWindow(_ words:String,now:Date,continuation:ButlerTime?=nil) {
+        guard !diary.readError else {say("花店日历暂时无法读取，还不能判断这个时段。");return}
+        let cal=FlowerCalendar.calendar
+        do {
+            var rest=words,time=continuation ?? ButlerTime()
+            if continuation==nil && words != "接下来" {try time.read(&rest,now:now,cal:cal)}
+            let day=cal.startOfDay(for:time.day?.date(in:cal) ?? now)
+            time.day=GardenDay(day)
+            if !time.hasTime && words != "接下来" {agenda(day,now:now);return}
+            if !inProgress && words != "接下来" {lastCheck=(time,now)}
+            func boundary(_ h:Int,_ m:Int=0)throws->Date {
+                if h==24,let next=cal.date(byAdding:.day,value:1,to:day) {return next}
+                guard let date=cal.date(bySettingHour:h,minute:m,second:0,of:day),
+                      cal.component(.hour,from:date)==h,cal.component(.minute,from:date)==m,
+                      cal.isDate(date,inSameDayAs:day) else {throw ButlerQuestion("本地时区没有这个时间，换个时间再查吧。")}
+                return date
+            }
+            let start:Date,end:Date,label:String
+            if words=="接下来" {
+                start=now;end=try boundary(24);label="今天接下来"
+            } else if time.hour != nil {
+                start=try boundary(time.clockHour(),time.minute)
+                end=start.addingTimeInterval(60)
+                label=GardenDay(day).label(now:now)+" "+ReminderSchedule.clock(start)
+            } else {
+                let span:(Int,Int)
+                switch time.period {
+                case "凌晨":span=(0,6)
+                case "早上","上午","清晨","早晨":span=(6,12)
+                case "中午":span=(11,14)
+                case "下午":span=(12,18)
+                case "晚上","夜里","傍晚":span=(18,24)
+                default:throw ButlerQuestion("想查哪个时段？可以说「明天下午有什么安排」。")
+                }
+                start=try boundary(span.0);end=try boundary(span.1);label=GardenDay(day).label(now:now)+time.period
+            }
+            let items=FlowerPlanner(diary:diary,schedule:schedule).occupied(day,excluding:nil,cal:cal)
+                .filter{$0.0<end && $0.1>start}.map{$0.2}
+            say(items.isEmpty ? label+"，花店日历里没有占用这段时间的安排。":label+" 的安排\n"+items.joined(separator:"\n"))
+        } catch let q as ButlerQuestion {say(q.message)}
+        catch {say("这个时段我没听清，可以说「明天 15:00 有会吗」。")}
     }
 
     private func list(now:Date) {
@@ -328,26 +534,230 @@ private struct ButlerDraft {
                 var item=old
                 item.title=title
                 proposal = .revise(old,item)
-            case .move(var text):
-                var when=ButlerTime()
-                when.day=GardenDay(old.start,in:cal)
-                when.lead=old.lead
-                try when.read(&text,now:now,cal:cal)
-                guard text.isEmpty else { throw ButlerQuestion("请指定新的时间，比如「把日程 散步改到明天 19:30」。") }
-                if !when.hasTime {
-                    when.hour=cal.component(.hour,from:old.start)
-                    when.minute=cal.component(.minute,from:old.start)
-                    when.period="24"
-                }
-                var item=old
-                item.start=try when.resolve(now:now,cal:cal)
-                item.lead=when.lead
-                proposal = .revise(old,item)
+            case .move(let text):
+                let when=ButlerFollowUp(target:nil,change:.clock(text))
+                var work=ButlerDraft(editing:old,proposed:old,cal:cal)
+                draft=work
+                try work.time.adjust(when,now:now,cal:cal)
+                draft=work
+                try reviewEvent(work,now:now,cal:cal)
+                return true
             case .finish,.rank:return false
             }
         }
-        draft=nil
+        if case .revise(let old,let next)?=proposal,old.recurrence==nil {
+            draft=ButlerDraft(editing:old,proposed:next,cal:cal)
+        } else { draft=nil }
         say("请核对「\(name)」的变更。")
+        return true
+    }
+
+    private func callTime(_ item:FlowerEvent,now:Date) -> String {
+        let cal=FlowerCalendar.calendar
+        let day=cal.isDate(item.planned,inSameDayAs:item.start) ? "" : GardenDay(item.planned,in:cal).label(now:now)+" "
+        return day+ReminderSchedule.clock(item.planned)
+    }
+
+    // Both new drafts and edits use the same review step. Keep the original
+    // snapshot through any number of corrections, even if the title changes.
+    private func reviewEvent(_ work:ButlerDraft,now:Date,cal:Calendar,change:ButlerFollowUp.Change?=nil) throws {
+        lifeTurn=now
+        if let rule=work.repeating {
+            let event=try rule.event(work.time,title:work.title,now:now,cal:cal)
+            proposal = .event(event)
+            say("从下方日期开始，按 Mac 当地时间重复。要记到日历里吗？")
+            return
+        }
+        let start=try work.time.resolve(now:now,cal:cal)
+        if work.time.day==nil {draft?.time.day=GardenDay(start,in:cal)}
+        var item=work.original ?? FlowerEvent(start:start)
+        item.start=start
+        item.title=work.title
+        item.trip=nil
+        item.lead=work.time.lead
+        if let trip=work.trip {item.departure(trip)}
+        let when=GardenDay(start,in:cal).label(now:now)+" "+ReminderSchedule.clock(start)
+        let detail=when+" "+item.title
+        if let old=work.original {
+            guard diary.isCurrent(old) else {
+                resetDraft()
+                throw ButlerQuestion("原来那条日程已经变了。先看看日历，再告诉我要改哪一条吧。")
+            }
+            if old==item {
+                resetDraft()
+                remember(old,now:now)
+                say("「\(item.title)」已经是\(when)啦，\(FlowerEvent.label(item.lead))。")
+                return
+            }
+            proposal = .revise(old,item)
+        } else {
+            proposal = .event(item)
+        }
+        let notice=item.lead>0 ? "，"+callTime(item,now:now)+" 叫你":item.lead<0 ? "，不弹提醒":""
+        if let trip=item.trip {
+            let leave=callTime(item,now:now)
+            let margin=trip.extra==0 ? "想宽松点，可以说「再留十分钟」。":"已多留 \(FlowerEvent.length(trip.extra))。"
+            say("\(detail)，路上要 \(FlowerEvent.length(trip.travel))。\(margin)\(leave) 叫你出门，行吗？")
+            return
+        }
+        if work.approximate,change==nil {
+            say("我先估在\(when)，提醒你\(item.title)。合适吗？可以说「再晚一点」或直接告诉我几点。")
+            return
+        }
+        switch change {
+        case .alert:
+            if item.lead==0 {say("那就准时叫你。\(detail)，对吧？")}
+            else {
+                let day=GardenDay(item.planned,in:cal).label(now:now)
+                let event=cal.isDate(item.planned,inSameDayAs:start) ? ReminderSchedule.clock(start)+" "+item.title:detail
+                say("\(day) \(ReminderSchedule.clock(item.planned)) 叫你，\(event)。这样行吗？")
+            }
+        case .title:
+            say("标题换成「\(item.title)」，时间还是\(when)\(notice)。")
+        case .shift,.fromNow:
+            say("那就\(detail)\(notice)，好不好？")
+        case .clock:
+            say("\(detail)\(notice)。这样改可以吗？")
+        default:
+            if work.original != nil {say("\(detail)\(notice)。要这样改吗？")}
+            else {say(detail+(item.lead==0 ? "，要我准时叫你吗？":notice+"。这样记可以吗？"))}
+        }
+    }
+
+    private func correct(_ command:String,previous:FlowerEvent?,now:Date,cal:Calendar)throws->Bool {
+        guard draft?.todo != true else {return false}
+        let edit:ButlerFollowUp
+        var text=command
+        if let name=draft?.title,!name.isEmpty {
+            let escaped=NSRegularExpression.escapedPattern(for:name)
+            _=text.takePhrase("^(?:把|将)?(?:日程|提醒)?[ ]*"+escaped+"[ ]*(?=改到|推迟到|移到|挪到|调整到|提前到|换到)")
+        }
+        if let n=draft?.pendingOrigin,ButlerFollowUp.fromNow.contains(text) {
+            edit=ButlerFollowUp(target:nil,change:.fromNow(n))
+        } else if let n=draft?.pendingOrigin,ButlerFollowUp.fromEvent.contains(text) {
+            edit=ButlerFollowUp(target:nil,change:.shift(n))
+        } else if waitingForInterval,let n=ButlerFollowUp.intervalAnswer(text) {
+            if let direction=draft?.pendingDirection {
+                guard (1...44640).contains(n) else {throw ButlerQuestion("想挪多久呢？也可以直接说改到哪天几点。")}
+                edit=ButlerFollowUp(target:nil,change:.shift(n*direction))
+            } else {
+                edit=ButlerFollowUp(target:nil,change:FlowerEvent.choices.contains(n) ? .alert(n):.askAlert)
+            }
+        } else if let change=ButlerFollowUp.parse(text,allowBareTime:draft?.time.hour != nil,now:now) {
+            edit=change
+        } else {return false}
+        var work:ButlerDraft
+        if let current=draft {
+            if let name=edit.target,name != current.title {
+                throw ButlerQuestion("还在改「\(current.title)」呢。要换一条的话，先取消这份草稿吧。")
+            }
+            work=current
+        } else {
+            guard proposal==nil else {
+                throw ButlerQuestion("先核对刚才的操作吧。想放弃可以说「取消」。")
+            }
+            let original:FlowerEvent
+            if let name=edit.target {
+                let matches=diary.personalMatches(name,from:now)
+                guard !name.isEmpty,matches.count==1,!todos.pending.contains(where:{$0.title==name}) else {
+                    throw ButlerQuestion("没法唯一确定「\(name)」。请在日历里按日期选中要改的那一条。")
+                }
+                original=matches[0]
+            } else {
+                guard let previous else {
+                    throw ButlerQuestion("想改哪一条？可以说「把取花改到明天上午九点半」。")
+                }
+                original=previous
+            }
+            guard !original.isLive,original.recurrence==nil else {
+                throw ButlerQuestion("这是重复日程。请到日历里选「仅这次」或「整组」。")
+            }
+            guard original.start>now,diary.isCurrent(original) else {
+                throw ButlerQuestion("刚才的日程已经变动或过期了。请重新查看，没有改动日历。")
+            }
+            work=ButlerDraft(editing:original,proposed:original,cal:cal)
+        }
+        proposal=nil
+        work.pendingDirection=nil
+        work.pendingOrigin=nil
+        work.pendingAlert=false
+        draft=work
+        if case .askAlert=edit.change {
+            draft?.pendingAlert=true
+            say("可以提前 5、10、15、30 分钟，或 1、2、24 小时提醒。想提前多久？")
+            return true
+        }
+        if case .askOrigin(let n)=edit.change {
+            draft?.pendingOrigin=n
+            say("这 \(FlowerEvent.length(n)) 从现在算，还是从原定时间算？")
+            return true
+        }
+        if case .askOffset(let direction)=edit.change {
+            draft?.pendingDirection=direction
+            say(direction>0 ? "往后挪多久呢？说「半小时」就行。":"想提早多久？也可以直接告诉我几点。")
+            return true
+        }
+        if case .title(let name)=edit.change {
+            guard !name.isEmpty,name.count<=60 else {throw ButlerQuestion("新标题请写 1 至 60 个字。")}
+            work.title=FlowerEvent.normalized(name)
+        } else {
+            if case .shift=edit.change,work.repeating != nil {
+                throw ButlerQuestion("重复日程请直接指定钟点，比如「改到下午四点」。")
+            }
+            if case .alert=edit.change {work.trip=nil}
+            if edit.additionalAlert != nil {work.trip=nil}
+            if case .clock=edit.change {work.waitingMeal=false;work.approximate=false}
+            try work.time.adjust(edit,now:now,cal:cal)
+            if let trip=work.trip,work.time.lead != trip.total {work.trip=nil}
+        }
+        draft=work
+        guard !work.title.isEmpty else {say("要提醒你做什么呢？");return true}
+        try reviewEvent(work,now:now,cal:cal,change:edit.change)
+        return true
+    }
+
+    // Resolve "明天上班前十分钟" only against an enabled routine on that day.
+    // A missing offset needs a follow-up. Never use an inactive default time.
+    private func relativeToRoutine(_ command:String,now:Date,cal:Calendar)throws->Bool {
+        var text=command
+        _=text.takePhrase(#"^(?:(?:请|帮我|麻烦你|在|提醒我|给我)[ ,]*)+"#)
+        let pattern = #"^(今天|明天|后天|大后天)?\s*(?:我)?(上班|下班|起床|睡觉)(前|后)\s*(\#(ButlerFollowUp.span))?\s*(?:的时候)?[ ,]*(?:提醒(?:一下)?(?:我)?|叫我|喊我|通知我)[ ,]*"#
+        guard let m=text.takePhrase(pattern),
+              let rule=schedule.rules.first(where:{$0.activity.spec.title==m[2] ||
+                  (m[2]=="下班" && $0.activity.rawValue=="research") ||
+                  (m[2]=="上班" && $0.activity.rawValue=="office")}) else {return false}
+        let title=text.butlerTrimmed
+        guard title.count<=60,!title.isEmpty else {throw ButlerQuestion("要提醒你做什么呢？可以说「明天上班前十分钟提醒我带伞」。")}
+        var when=ButlerTime()
+        var day=m[1].isEmpty ? "今天":m[1]
+        try when.read(&day,now:now,cal:cal)
+        guard let date=when.day?.date(in:cal) else {throw ButlerQuestion("想安排在哪一天呢？")}
+        var check=title, extra=ButlerTime()
+        try extra.read(&check,now:now,cal:cal)
+        guard extra.day==nil,!extra.hasTime,extra.lead==0 else {throw ButlerQuestion("我看到了几个时间，请每次只安排一件事。")}
+        var work=ButlerDraft()
+        work.time=when
+        work.title=FlowerEvent.normalized(title.butlerEventTitle)
+        proposal=nil
+        let sign=m[3]=="前" ? -1:1
+        guard rule.runs(on:date) else {
+            draft=work
+            say("那天没有启用「\(m[2])」提醒。几点叫你\(work.title)呢？")
+            return true
+        }
+        let start=rule.scheduled(on:date)
+        work.time.assign(start,cal:cal)
+        if m[4].isEmpty {
+            work.pendingDirection=sign
+            draft=work
+            let question=sign<0 ? "想提前多久提醒你":"过多久再提醒你"
+            say("\(GardenDay(date,in:cal).label(now:now)) \(rule.timeLabel) \(m[2])，\(question)\(work.title)？")
+        } else {
+            guard let n=ButlerFollowUp.minutes(m[4]),(1...1440).contains(n) else {throw ButlerQuestion("请给我一天以内的间隔，或直接说几点。")}
+            try work.time.adjust(ButlerFollowUp(target:nil,change:.shift(n*sign)),now:now,cal:cal)
+            draft=work
+            try reviewEvent(work,now:now,cal:cal)
+        }
         return true
     }
 
@@ -356,10 +766,25 @@ private struct ButlerDraft {
         guard !source.isEmpty else { return }
         if source.count > 180 {say("一句话请控制在 180 字以内。");return}
         refresh(now:now)
+        let previous=recent?.event
+        let queryTime=agendaFollowUp(source,now:now)
+        let intent=lifeIntent(source,now:now)
+        let previousList=lastShopping?.day
+        endFollowUp()
         say(source,mine:true)
-        var command=source.precomposedStringWithCompatibilityMapping.butlerTrimmed
-        _ = command.takePhrase("^(?:奶绿小管家|小管家|奶绿|奶姐)[ ,]*")
-        command=command.butlerTrimmed
+        if !fromWeixin,let query=weather.question(source,now:now) {
+            lookupWeather(query,now:now)
+            return
+        }
+        endWeatherTopic()
+        if ButlerLanguage.weatherCondition(source) {
+            say("还不能按天气变化触发提醒。这条没有保存。可以先问「明早八点会下雨吗」，或说「明早八点提醒我带伞」。")
+            return
+        }
+        if let queryTime {showWindow("",now:now,continuation:queryTime);return}
+        if let intent {handleLife(intent,previous:previous,listDay:previousList,now:now);return}
+        if let window=ButlerLanguage.agendaWindow(source) {showWindow(window,now:now);return}
+        var command=ButlerLanguage.schedule(source)
         command = command.replacingOccurrences(of:"代办事项",with:"待办事项")
         let compact=command.filter { !$0.isWhitespace }
         let cal=FlowerCalendar.calendar
@@ -394,7 +819,7 @@ private struct ButlerDraft {
             if proposal != nil { confirm(now:now) }
             else { say(inProgress ? "还需要补上刚才问你的信息哦。":"还没有要确认的内容。") }
             return
-        case "取消","算了","不要了","放弃","不保存","取消添加","不对":
+        case "取消","算了","不要了","不想去了","不去了","放弃","不保存","取消添加","不对","取消这条","取消刚才的修改","算了不改了","还是不改了":
             if inProgress { cancel() } else { say("没有正在编辑的内容。") }
             return
         case "你好","在吗","帮助","你能做什么","":
@@ -415,6 +840,8 @@ private struct ButlerDraft {
             return
         }
         do {
+            if try relativeToRoutine(command,now:now,cal:cal) {return}
+            if try correct(command,previous:previous,now:now,cal:cal) {return}
             var query=command
             if query.takePhrase("(?:有什么安排|有哪些安排|的日程|的安排)$") != nil, !query.isEmpty {
                 var when=ButlerTime()
@@ -491,7 +918,10 @@ private struct ButlerDraft {
                 if !work.title.isEmpty && !revision && !fresh {
                     throw ButlerQuestion("我还记着「\(work.title)」。要改标题可以说「改成……」，也可以先取消。")
                 }
-                if !work.todo { s=s.butlerEventTitle }
+                if !work.todo {
+                    s=s.butlerEventTitle
+                    if literalTitle==nil {s=Self.spokenTitle(s)}
+                }
                 guard s.count <= 60 else { throw ButlerQuestion("标题最多 60 个字，请缩短一点。") }
                 work.title=FlowerEvent.normalized(s)
             }
@@ -504,16 +934,7 @@ private struct ButlerDraft {
                 proposal = .add(GardenTodo(title:work.title,day:day,priority:work.priority))
                 say("这样记可以吗？待办会留在清单里，直到你勾选完成。")
             } else {
-                if let rule=work.repeating {
-                    let event=try rule.event(work.time,title:work.title,now:now,cal:cal)
-                    proposal = .event(event)
-                    say("从下方日期开始，按 Mac 当地时间重复。要记到日历里吗？")
-                    return
-                }
-                let start=try work.time.resolve(now:now,cal:cal)
-                if work.time.day == nil {work.time.day=GardenDay(start);draft=work}
-                proposal = .event(FlowerEvent(title:work.title,start:start,lead:work.time.lead))
-                say("按 Mac 本地时间，帮你记到花店日历里吗？")
+                try reviewEvent(work,now:now,cal:cal)
             }
         } catch let question as ButlerQuestion {
             proposal=nil
@@ -522,5 +943,249 @@ private struct ButlerDraft {
             resetDraft()
             say("这句我没看懂，试试「明早八点半提醒我上班」。")
         }
+    }
+}
+
+// Life intents are shared between the window and each bound phone. No
+// transcript or model prompt is needed to continue the current task.
+extension NailvButler {
+    private static func spokenTitle(_ raw:String)->String {
+        var s=raw.butlerEventTitle
+        if s.range(of:"^我?(?:有个会|有一个会|有个会议|有会|要开会|要开个会|开会)$",options:.regularExpression) != nil {return "开会"}
+        _=s.takePhrase("^(?:我(?:要|得|需要)?|要|得|需要)(?=到公司|到机场|到车站|去机场|去公司|到办公室|去办公室)")
+        return s
+    }
+
+    func lifeIntent(_ input:String,now:Date)->ButlerLife.Intent? {
+        let cal=FlowerCalendar.calendar
+        func active(_ stamp:Date?)->Bool {
+            guard let stamp else {return false}
+            return (0..<600).contains(now.timeIntervalSince(stamp)) && zone==cal.timeZone.identifier && cal.isDate(stamp,inSameDayAs:now)
+        }
+        let current=active(lifeTurn)
+        let shopping:Bool
+        if case .shopping?=proposal {shopping=current}
+        else {shopping = !inProgress && active(lastShopping?.at)}
+        if current && draft?.waitingTravel==true,let m=ButlerFollowUp.intervalAnswer(input.butlerTrimmed) {return .route(m,nil)}
+        let intent=ButlerLife.parse(input,shopping:shopping,meal:current && draft?.waitingMeal==true,
+                                    approximate:current && draft?.approximate==true,travelling:current && draft?.trip != nil || active(recent?.savedAt) && recent?.event.trip != nil)
+        if case .shopDay?=intent,proposal==nil {return nil}
+        return intent
+    }
+
+    private func greeting(_ scene:ButlerLife.Scene,now:Date) {
+        let cal=FlowerCalendar.calendar
+        let day=scene == .night ? cal.date(byAdding:.day,value:1,to:now)!:now
+        let hidden=diary.hidesTitles
+        let open=todos.pending.filter{$0.day<=today}
+        var appointments=diary.events(on:day).filter{!$0.isLive && $0.start>=now}.map {
+            ($0.start,hidden ? "个人日程":$0.title)
+        }
+        for rule in schedule.rules where rule.runs(on:day) && rule.scheduled(on:day)>=now {
+            if scene == .morning && rule.activity == .wake {continue}
+            appointments.append((rule.scheduled(on:day),hidden ? "日常提醒":rule.activity.spec.title))
+        }
+        appointments.sort{$0.0<$1.0}
+        let next=appointments.first.map{ReminderSchedule.clock($0.0)+" "+$0.1}
+        var lines=[String]()
+        let count="还有 \(open.count) 项待办"
+        switch scene {
+        case .morning:
+            lines.append("早安呀，睡得好吗？")
+            diary.history.react(.hello)
+        case .leave:
+            lines.append("钥匙、手机都带好了吗？路上小心呀。")
+        case .work:
+            lines.append("到工位啦。先挑一件重要的做吧。")
+        case .home:
+            lines.append("回来啦，先喝口水歇一歇。")
+        case .finish:
+            let done=todos.finished.filter{$0.completed.map{GardenDay($0)==today} ?? false}.count
+            lines.append(done>0 ? "今天做完了 \(done) 项待办，辛苦啦！":"今天辛苦啦，收工！")
+            if !open.isEmpty {lines.append(count+"，要顺延就说「剩下的明天再说」。")}
+        case .night:
+            lines.append("晚安呀，好好睡一觉。")
+            if let wake=schedule.rules.first(where:{$0.activity == .wake && $0.runs(on:day)}) {
+                lines.append("明早 \(wake.timeLabel) 叫你起床。")
+                appointments.removeAll{$0.0==wake.scheduled(on:day) && $0.1==(hidden ? "日常提醒":wake.activity.spec.title)}
+            }
+            if let first=appointments.first {lines.append("明天 \(ReminderSchedule.clock(first.0)) "+first.1+"。")}
+            diary.history.react(.sleep)
+        }
+        var offersWeather=false
+        if scene == .leave || scene == .morning {
+            if let forecast=weather.outing(now:now) {lines.append(forecast)}
+            else if fromWeixin {lines.append("发「天气」可以看看要不要带伞。")}
+            else {offersWeather=true}
+        }
+        if scene != .night && scene != .finish {
+            if let next {lines.append("接下来 "+next+"。")}
+            if !open.isEmpty {
+                let ranks=open.sorted{($0.priority.rawValue,$0.day)<($1.priority.rawValue,$1.day)}
+                let items=ranks.prefix(2).map(\.title).joined(separator:"、")
+                lines.append(count+(hidden ? "。":"，比如"+items+"。"))
+            } else if next==nil && !diary.readError && !schedule.readOnly && !todos.locked {
+                lines.append("今天接下来没有要赶的安排。")
+            }
+        }
+        if diary.readError || schedule.readOnly || todos.locked {lines.append("有些本机记录暂时读不到，安排可能不全。")}
+        if !inProgress {lastCheck=(ButlerTime(day:GardenDay(day)),now)}
+        say(lines.joined(separator:"\n"))
+        self.lines[self.lines.count-1].offersWeather=offersWeather
+    }
+
+    private func handleLife(_ intent:ButlerLife.Intent,previous:FlowerEvent?,listDay:GardenDay?,now:Date) {
+        let cal=FlowerCalendar.calendar
+        func date(_ days:Int)->GardenDay {GardenDay(cal.date(byAdding:.day,value:days,to:now)!,in:cal)}
+        func issue(_ text:String) {say(text)}
+        func shopping(_ names:[String],day:GardenDay) {
+            var unique=Set<String>()
+            let list=names.filter{unique.insert($0).inserted}
+            guard !todos.locked else {issue("暂时读不到待办，稍后再试吧。");return}
+            guard list.count<=12 else {issue("一次最多核对 12 样，分两次加吧。");return}
+            if list.isEmpty {cancel();return}
+            let present=Set(todos.pending.filter{$0.day==day}.map(\.title))
+            let rows=list.filter{!present.contains("买"+$0)}.map{GardenTodo(title:"买"+$0,day:day)}
+            guard !rows.isEmpty else {say("这些已经在当天的待办里了，没有重复添加。");return}
+            draft=nil;proposal = .shopping(rows);lifeTurn=now
+            let skip=rows.count<list.count ? "已跳过清单里有的。":""
+            say(skip+day.label(now:now)+"买"+rows.map{String($0.title.dropFirst())}.joined(separator:"、")+"，一共 \(rows.count) 样。一起加到待办里吗？")
+        }
+        func meal(_ anchor:ButlerLife.Anchor,_ original:ButlerDraft,explicit:Bool)throws {
+            var work=original
+            work.waitingMeal=false
+            work.approximate=true
+            let chosen=work.time.day ?? today
+            guard let base=chosen.date(in:cal) else {throw ButlerQuestion("想安排在哪天？")}
+            work.time.day=chosen
+            work.time.period="24"
+            switch anchor {
+            case .soon:
+                guard !explicit || chosen==today else {throw ButlerQuestion("「一会儿」是从现在算的。未来那天几点提醒你呢？")}
+                work.time.assign(Date(timeIntervalSince1970:ceil(now.timeIntervalSince1970/60+15)*60),cal:cal)
+            case .bed:
+                guard let sleep=schedule.rules.first(where:{$0.activity == .sleep && $0.runs(on:base)}) else {
+                    work.approximate=false;draft=work;say("还没有启用睡觉提醒。睡前这件事，几点叫你呀？");return
+                }
+                work.time.assign(sleep.scheduled(on:base).addingTimeInterval(-30*60),cal:cal)
+            case .meal:
+                work.time.day=original.time.day
+                work.waitingMeal=true;draft=work;say("哪顿饭后呀？可以说「早饭」「午饭」或「晚饭」。");return
+            case .breakfast,.lunch,.dinner:
+                work.time.hour=anchor == .breakfast ? 8:anchor == .lunch ? 12:19
+                work.time.minute=30
+            }
+            if !explicit && anchor != .soon,try work.time.resolveStart(now:now,cal:cal)<=now {
+                work.time.day=date(1)
+            }
+            draft=work
+            try reviewEvent(work,now:now,cal:cal)
+        }
+        func journey(_ input:ButlerDraft,_ travel:Int,_ extra:Int)throws {
+            var work=input
+            let trip=FlowerTrip(travel:travel,extra:extra)
+            guard trip.valid else {throw ButlerQuestion("路程至少一分钟，含余量最多一天。想留多久？")}
+            work.waitingTravel=false
+            work.trip=trip
+            work.time.lead=trip.total
+            draft=work;proposal=nil
+            try reviewEvent(work,now:now,cal:cal)
+        }
+        func event()throws->ButlerDraft {
+            if let draft,!draft.todo,draft.repeating==nil,!draft.title.isEmpty {return draft}
+            guard !inProgress,let previous,previous.start>now,diary.isCurrent(previous) else {
+                throw ButlerQuestion("要赶哪件事呢？可以说「明早十点开会，路上四十分钟」。")
+            }
+            return ButlerDraft(editing:previous,proposed:previous,cal:cal)
+        }
+        lifeTurn=now
+        do {
+            switch intent {
+            case .lunch:
+                let rain=weather.outing(now:now)?.contains("伞")==true
+                let menus=["番茄鸡蛋面配一份青菜","香菇豆腐饭配一碗汤","三明治配一小份沙拉","蔬菜炒饭配紫菜汤"]
+                let n=cal.ordinality(of:.day,in:.year,for:now) ?? 0
+                say(rain ? "今天可能要带伞，就近吃碗热汤面怎么样？":"中午试试"+menus[n%menus.count]+"，怎么样？")
+            case .rest:
+                guard !inProgress else {say("先确认或取消上一份草稿吧。");return}
+                guard !schedule.readOnly else {say("暂时读不到日常提醒，没有做改动。");return}
+                let alerts=schedule.workAlerts(now)
+                guard !alerts.isEmpty else {say("今天没有待响的上下班提醒，可以安心休息啦。");return}
+                proposal = .rest(alerts,today)
+                say("只暂停今天剩下的工作提醒吗？起床、睡觉和花店日历都照常。")
+            case .scene(let scene):lifeTurn=nil;greeting(scene,now:now)
+            case .clarify(let reason):say(reason)
+            case .carry:
+                guard !inProgress else {say("先确认或取消上一份草稿吧。");return}
+                let due=todos.pending.filter{$0.day<=today}
+                guard !due.isEmpty,!todos.locked else {say("没有可顺延的待办。");return}
+                proposal = .carry(due,today)
+                say("把今天和之前未完成的 \(due.count) 项待办放到明天吗？已定时间的日程照旧。")
+            case .shopping(let days,let names):
+                guard !inProgress else {say("先核对上一份草稿。想继续加东西可以说「还有鸡蛋」。");return}
+                shopping(names,day:date(days))
+            case .append(let names):
+                if case .shopping(let items)?=proposal,let first=items.first {
+                    shopping(items.map{String($0.title.dropFirst())}+names,day:first.day)
+                } else if let listDay {shopping(names,day:listDay)}
+                else {say("想加在哪一天的清单里呀？")}
+            case .remove(let names):
+                guard case .shopping(let items)?=proposal,let first=items.first else {say("已经保存的待办，请说「删除待办 买牛奶」。");return}
+                let list=items.map{String($0.title.dropFirst())}
+                guard Set(names).isSubset(of:Set(list)) else {say("草稿里没找到这些东西，原清单保留。");return}
+                shopping(list.filter{!names.contains($0)},day:first.day)
+            case .shopDay(let days):
+                guard case .shopping(let items)?=proposal else {say("请在待办里选择要延期的项目。");return}
+                shopping(items.map{String($0.title.dropFirst())},day:date(days))
+            case .fuzzy(let day,let anchor,let title):
+                guard !inProgress else {say("先核对上一份草稿吧。");return}
+                guard (1...60).contains(title.count),title.range(of:"提醒|[0-9一二三四五六七八九十]点|[0-9]:|每周|明天|后天|分钟后",options:.regularExpression)==nil else {say("请给一件要提醒的事和一个时间，比如「晚饭后提醒我洗衣服」。");return}
+                var work=ButlerDraft()
+                work.title=FlowerEvent.normalized(title)
+                work.time.day=day.map(date)
+                try meal(anchor,work,explicit:day != nil)
+            case .mealAnswer(let anchor):
+                guard let work=draft,work.waitingMeal else {return}
+                try meal(anchor,work,explicit:work.time.day != nil)
+            case .nudge(let minutes):
+                guard var work=draft,work.approximate,!work.waitingMeal else {say("先告诉我是哪一顿饭吧。");return}
+                try work.time.adjust(.init(target:nil,change:.shift(minutes)),now:now,cal:cal)
+                draft=work;proposal=nil
+                try reviewEvent(work,now:now,cal:cal,change:.shift(minutes))
+            case .arrive(let phrase,let n,let extra):
+                guard !inProgress else {say("还有上一份草稿。修改路程可以说「路上四十分钟」。");return}
+                var words=ButlerLanguage.schedule(phrase),work=ButlerDraft()
+                guard words.range(of:"每周|每天|每月|取消|删除|不想|不去|不用|不要|别提醒|不需要|待办|提前|改到|如果|假如|要是",options:.regularExpression)==nil else {say("请先说一个单次安排，再告诉我路程。");return}
+                _=words.takePhrase("提醒我|叫我")
+                try work.time.read(&words,now:now,cal:cal)
+                guard (work.time.day != nil || work.time.hasTime),(1...60).contains(words.count) else {say("什么时候、去做什么呀？可以说「明早十点开会，路上四十分钟」。");return}
+                work.title=FlowerEvent.normalized(Self.spokenTitle(words))
+                guard let n else {
+                    work.waitingTravel=true;draft=work
+                    say("去「"+work.title+"」路上要多久？可以说「四十分钟」。")
+                    return
+                }
+                try journey(work,n,extra ?? 0)
+            case .route(let n,let extra):
+                let work=try event()
+                try journey(work,n,extra ?? work.trip?.extra ?? 0)
+            case .reserve(let extra):
+                let work=try event()
+                guard let trip=work.trip else {say("路上要多久？可以说「路上四十分钟，再留十分钟」。");return}
+                try journey(work,trip.travel,extra)
+            case .departure:
+                var work=try event()
+                if let trip=work.trip {
+                    let start=try work.time.resolveStart(now:now,cal:cal)
+                    let leave=start.addingTimeInterval(Double(-trip.total)*60)
+                    say(GardenDay(leave).label(now:now)+" "+ReminderSchedule.clock(leave)+" 出门，"+trip.note+"。")
+                    if let previous {remember(previous,now:now)}
+                } else {
+                    work.waitingTravel=true;draft=work;proposal=nil
+                    say("去「"+work.title+"」路上要多久？可以说「四十分钟」。")
+                }
+            }
+        } catch let issue as ButlerQuestion {say(issue.message)}
+        catch {say("时间没有算清楚，再告诉我一次吧。")}
     }
 }

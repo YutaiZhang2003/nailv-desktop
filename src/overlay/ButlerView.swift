@@ -184,26 +184,28 @@ struct ButlerView:View {
                 }
             }
             example("每周三晚上七点提醒我散步","repeat")
-            example("待办 下班顺路取快递","shippingbox")
-            example("今天有什么安排？","calendar")
+            example("晚饭后提醒我洗衣服","clock")
+            example("明早十点开会，路上四十分钟","figure.walk")
         }.padding(.horizontal,20).padding(.vertical,22)
     }
     private var transcript:[ButlerLine] {
         ButlerLine.transcript(local:model.lines,ai:cloud.lines)
     }
     private var needsSetup:Bool { aiMode && cloud.active == nil }
+    private var weatherQuery:Bool {!input.isEmpty && model.weather.question(input) != nil}
     private var planningRequest:Bool {
         !input.isEmpty && (aiMode || !model.inProgress) && memoryCommand==nil && FlowerPlanRequest.detects(input,aiMode:aiMode && !organize)
     }
     private var deskCommand:Bool {
         var word=input.precomposedStringWithCompatibilityMapping.butlerTrimmed.filter{!$0.isWhitespace}
         _=word.takePhrase("^(?:奶绿小管家|小管家|奶绿|奶姐)[,]*")
-        return BriefEdition.deskCommand(word)
+        return BriefEdition.deskCommand(word) || model.lifeIntent(input,now:Date()) != nil ||
+            (!organize && memoryCommand==nil && (model.agendaFollowUp(input) != nil || ButlerFollowUp.isLocalRequest(input,pending:model.inProgress)))
     }
     private var memoryCommand:FlowerMemory.Command? {input.isEmpty ? nil:FlowerMemory.command(input)}
     private var generating:Bool { aiMode && cloud.working }
     private var sendDisabled:Bool {
-        voice.active || (aiMode && cloud.phoneBusy && memoryCommand==nil && !planningRequest && !deskCommand) ||
+        voice.active || (aiMode && cloud.phoneBusy && memoryCommand==nil && !planningRequest && !deskCommand && !weatherQuery) ||
             (!needsSetup && input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
     }
     private var placeholder:String {
@@ -264,7 +266,12 @@ struct ButlerView:View {
                     }
                 }.disabled(cloud.working).help("配置模型和 API 密钥")
             } else {
-                Label("本机处理",systemImage:"lock").foregroundColor(.muted)
+                Button {model.weatherSetup=WeatherQuestion()} label:{
+                    Label("天气",systemImage:"cloud.sun").padding(.horizontal,8).frame(height:25)
+                        .background(Color.sidebar,in:Capsule())
+                }.help("查天气、设定常用城市或跟随 Mac 位置")
+                if weatherQuery {Text("联网查天气").foregroundColor(.muted)}
+                else {Label("本机处理",systemImage:"lock").foregroundColor(.muted)}
             }
         }.font(.system(size:12,weight:.medium)).lineLimit(1)
             .buttonStyle(.plain).foregroundColor(.moss).disabled(voice.active)
@@ -285,7 +292,7 @@ struct ButlerView:View {
                 HStack {
                     Toggle("整理成日程",isOn:$organize).toggleStyle(.checkbox).disabled(generating || voice.active)
                     Spacer()
-                    Text(memoryCommand != nil ? "本机记忆":deskCommand || planningRequest ? "本机处理":organize ? "只发送本条 · 可能计费":option.provider.rawValue+" · 按量计费").lineLimit(1)
+                    Text(weatherQuery ? "联网查天气 · 不调用模型":memoryCommand != nil ? "本机记忆":deskCommand || planningRequest ? "本机处理":organize ? "只发送本条 · 可能计费":option.provider.rawValue+" · 按量计费").lineLimit(1)
                 }.foregroundColor(.muted)
             }
         }.font(.system(size:12)).padding(.horizontal,20)
@@ -310,7 +317,7 @@ struct ButlerView:View {
                     }.padding(13).background(Color.card,in:RoundedRectangle(cornerRadius:15))
                 }.buttonStyle(.plain).disabled(voice.active)
             } else {
-                aiExample("奶绿，周末有什么好玩的？","sun.max")
+                aiExample("奶绿，你们花店的店长是谁呀？","pawprint")
                 aiExample("今天好累，陪我聊会儿吧","cup.and.saucer")
             }
             Button {lookup=true} label:{
@@ -341,20 +348,36 @@ struct ButlerView:View {
                     Label(provider,systemImage:"sparkles").font(.system(size:11,weight:.medium))
                         .foregroundColor(.moss).padding(.horizontal,4)
                 }
-                Text(verbatim:message.text)
-                    .font(.system(size:14)).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
-                    .textSelection(.enabled)
-                    .foregroundColor(message.fromMe ? .white:.ink)
-                    .padding(.horizontal,13).padding(.vertical,10)
-                    .background(message.fromMe ? Color.tintLeaf:Color.card,in:RoundedRectangle(cornerRadius:15))
-                    .accessibilityLabel((message.fromMe ? "我说，":"奶绿说，")+message.text)
-                    .contextMenu {
-                        Button("复制整条消息") {
-                            let board=NSPasteboard.general
-                            board.clearContents()
-                            board.setString(message.text,forType:.string)
+                if let weather=message.weather {
+                    FlowerWeatherCard(report:weather)
+                } else {
+                    Text(verbatim:message.text)
+                        .font(.system(size:14)).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
+                        .textSelection(.enabled)
+                        .foregroundColor(message.fromMe ? .white:.ink)
+                        .padding(.horizontal,13).padding(.vertical,10)
+                        .background(message.fromMe ? Color.tintLeaf:Color.card,in:RoundedRectangle(cornerRadius:15))
+                        .accessibilityLabel((message.fromMe ? "我说，":"奶绿说，")+message.text)
+                        .contextMenu {
+                            Button("复制整条消息") {
+                                let board=NSPasteboard.general
+                                board.clearContents()
+                                board.setString(message.text,forType:.string)
+                            }
                         }
-                    }
+                }
+                if let source=message.recall {
+                    FlowerSourceBadge(source:source)
+                }
+                if message.offersWeather && message.id==transcript.last?.id {
+                    Button {
+                        guard canUse else {return}
+                        input="现在出门要带伞吗？"
+                        inputFocus=true
+                    } label: {
+                        Label("看看要不要带伞",systemImage:"cloud.sun").font(.system(size:12))
+                    }.buttonStyle(.bordered).disabled(!canUse)
+                }
                 if message.draft {
                     Button(canUse ? "带回本机核对":"请先处理本机草稿") {
                         guard canUse else {return}
@@ -367,12 +390,19 @@ struct ButlerView:View {
     }
     private func submit() {
         guard !voice.active,!generating else {return}
+        voice.cancel()
         memoryNotice=nil
+        if weatherQuery {
+            model.send(input);input="";organize=false;inputFocus=true
+            return
+        }
+        model.endWeatherTopic()
         if deskCommand {
             selectMode(false);model.send(input);input="";inputFocus=true
             return
         }
         if let command=memoryCommand {
+            model.endFollowUp()
             if command == .list {showMemory=true}
             else {memoryNotice=cloud.handleMemory(command)}
             input="";organize=false;inputFocus=true
@@ -384,10 +414,9 @@ struct ButlerView:View {
         }
         if needsSetup {options=true;return}
         guard !sendDisabled else {return}
-        voice.cancel()
         if aiMode {
             cloud.send(input,organize:organize)
-            if cloud.working {input="";organize=false}
+            if cloud.working {model.endFollowUp();input="";organize=false}
         } else {
             model.send(input)
             input=""
@@ -398,7 +427,9 @@ struct ButlerView:View {
         HStack(spacing:9) {
             Button {
                 switch voice.phase {
-                case .idle: voice.start(with:input)
+                case .idle:
+                    let topic:ButlerVoice.Topic = weatherQuery || model.weather.inConversation() ? .weather : model.inProgress ? .editing : .general
+                    voice.start(with:input,topic:topic)
                 case .authorizing: voice.cancel()
                 case .listening: voice.stop()
                 case .finishing:break
@@ -421,6 +452,12 @@ struct ButlerView:View {
                     Image(systemName:"stop.fill").foregroundColor(.white).frame(width:32,height:32)
                         .background(Color.tintLeaf,in:Circle())
                 }.buttonStyle(.plain).accessibilityLabel("停止生成").help("停止生成")
+            } else if weatherQuery {
+                Button(action:submit) {
+                    Image(systemName:"cloud.sun.fill").font(.system(size:15)).foregroundColor(.white)
+                        .frame(width:32,height:32).background(Color.tintLeaf,in:Circle())
+                }.buttonStyle(.plain).disabled(sendDisabled)
+                    .accessibilityLabel("查天气").help("通过 Open-Meteo 查天气，不调用聊天模型")
             } else {
                 let scheduling=planningRequest || deskCommand,memorizing=memoryCommand != nil
                 Button(action:submit) {
@@ -429,7 +466,7 @@ struct ButlerView:View {
                         .background(sendDisabled ? Color.muted.opacity(0.45):Color.tintLeaf,in:Circle())
                 }.buttonStyle(.plain).disabled(sendDisabled)
                     .accessibilityLabel(memorizing ? "本机记忆":scheduling ? "本机排程":needsSetup ? "模型设置":(aiMode ? "发送给模型":"发送"))
-                    .help(memorizing ? "本机处理，不调用模型":scheduling ? "回车在本机查空档，不发送给模型":needsSetup ? "配置模型和 API 密钥":"回车发送")
+                    .help(memorizing || deskCommand ? "本机处理，不调用模型":scheduling ? "回车在本机查空档，不发送给模型":needsSetup ? "配置模型和 API 密钥":"回车发送")
             }
         }.padding(.horizontal,8).padding(.vertical,7)
             .background(Color.card,in:RoundedRectangle(cornerRadius:18))
@@ -451,12 +488,17 @@ struct ButlerView:View {
                 } else {
                     Button("取消") { model.cancel(); inputFocus=true }.buttonStyle(.plain).foregroundColor(.muted)
                     Spacer()
-                    if case .event=plan {
+                    switch plan {
+                    case .revise,.event:
                         correction("改时间","时间改到")
                         correction("改标题","标题改成")
-                    } else if case .add=plan {
+                    case .shopping:
+                        correction("再加","还有")
+                        correction("去掉","去掉")
+                    case .add:
                         correction("改日期","日期改到")
                         correction("改标题","标题改成")
+                    default:EmptyView()
                     }
                     Button("确认"+plan.verb) {
                         model.confirm()
@@ -479,16 +521,24 @@ struct ButlerView:View {
         return VStack(spacing:5) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    if messages.isEmpty {
+                    if messages.isEmpty && !model.weatherBusy {
                         if aiMode { cloudIntro } else { intro }
                     }
                     else {
                         VStack(spacing:12) {
                             ForEach(messages) { line in bubble(line) }
+                            if model.weatherBusy {
+                                HStack(spacing:8) {
+                                    ProgressView().controlSize(.small)
+                                    Text("正在查天气…").foregroundColor(.muted)
+                                    Button("取消") {model.stopWeather()}.buttonStyle(.plain).foregroundColor(.moss)
+                                    Spacer()
+                                }.font(.system(size:12)).padding(.horizontal,22)
+                            }
                             if cloud.working {
                                 HStack(spacing:7) {
                                     ProgressView().controlSize(.small)
-                                    Text("奶绿在想…").font(.system(size:12)).foregroundColor(.muted)
+                                    Text(cloud.lookingUp ? "在翻花店资料室…":"奶绿在想…").font(.system(size:12)).foregroundColor(.muted)
                                     Spacer()
                                 }.padding(.horizontal,22)
                             }
@@ -507,6 +557,13 @@ struct ButlerView:View {
                 HStack(spacing:8) {
                     Text(status).font(.system(size:12)).foregroundColor(.muted).fixedSize(horizontal:false,vertical:true)
                     Spacer(minLength:0)
+                    if !voice.active && voice.alternatives.count>1 && voice.alternatives.contains(input) {
+                        Menu("其他听写结果") {
+                            ForEach(voice.alternatives,id:\.self) { value in
+                                Button(value) {input=value;inputFocus=true}
+                            }
+                        }.menuStyle(.borderlessButton).fixedSize().font(.system(size:12))
+                    }
                     Button(voice.active ? "取消听写":"收起") { voice.cancel() }
                         .buttonStyle(.plain).foregroundColor(.moss).font(.system(size:12))
                 }.padding(.horizontal,20)
@@ -643,8 +700,11 @@ struct ButlerView:View {
         .sheet(isPresented:$showMemory,onDismiss:{memoryNotice=nil;inputFocus = !listMode}) {
             FlowerMemoryView(chat:cloud)
         }
+        .sheet(item:$model.weatherSetup,onDismiss:{inputFocus = !listMode}) { query in
+            WeatherChooser(model:model,query:query,phoneActive:cloud.weixinAvailable)
+        }
         .sheet(isPresented:$lookup,onDismiss:{inputFocus=true}) {
-            FlowerLookupView { value in input=value+input }
+            FlowerLookupView(chat:cloud) { value in input=value+input }
         }
         .sheet(item:$planning,onDismiss:{inputFocus=true}) {seed in
             FlowerPlanningView(model:model,cloud:cloud,seed:seed) {

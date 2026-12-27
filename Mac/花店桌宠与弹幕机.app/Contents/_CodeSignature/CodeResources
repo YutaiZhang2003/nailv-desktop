@@ -15,19 +15,19 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			ZH+V4yqvC3MePYgqcSAk5JUmrxI=
+			UdlJlMs3s4obnUv+FPOwgnW/k88=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"647f95e32aaf0b731e3d882a712024e49526af12"</string>
+			<string>cdhash H"51d94994cb37b38a1b9d4bfe14f3b08275bf93cf"</string>
 		</dict>
 		<key>Helpers/花店弹幕机.app</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			KxDiPhdG1qNgXYI7pZUSvnUsbiY=
+			e1jmt46YwvxRBtppnq4n7rRCRV8=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"2b10e23e1746d6a3605d823ba59512be752c6e26"</string>
+			<string>cdhash H"7b58e6b78e98c2fc5106da699eae27eeb442455f"</string>
 		</dict>
 		<key>Resources/Together.icns</key>
 		<dict>

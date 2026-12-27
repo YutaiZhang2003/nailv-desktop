@@ -43,6 +43,8 @@ struct ReminderRule:Equatable {
     fileprivate var delayedFrom: Date?
     fileprivate var delayedUntil: Date?
     fileprivate var wavedFor: Date?
+    // A single local day, separate from the weekly enable/disable switch.
+    fileprivate var quietDay:Int?
 
     fileprivate init(_ activity:Activity, saved:[String:Any], now:Date) {
         self.activity = activity
@@ -53,6 +55,7 @@ struct ReminderRule:Equatable {
         delayedFrom = saved["delayedFrom"] as? Date
         delayedUntil = saved["delayedUntil"] as? Date
         wavedFor = saved["wavedFor"] as? Date
+        quietDay = saved["quietDay"] as? Int
         // Installing during the day must not send earlier, newly added reminders.
         if saved.isEmpty && scheduled(on:now).addingTimeInterval(60) <= now {
             acknowledged = scheduled(on:now)
@@ -65,12 +68,17 @@ struct ReminderRule:Equatable {
         d["delayedFrom"] = delayedFrom
         d["delayedUntil"] = delayedUntil
         d["wavedFor"] = wavedFor
+        d["quietDay"] = quietDay
         return d
     }
     var timeLabel: String { String(format:"%02d:%02d",hour,minute) }
     var label: String { timeLabel+"　"+activity.spec.title+" · "+activity.frequency }
+    fileprivate static func localDay(_ day:Date)->Int {
+        let p=ReminderSchedule.calendar.dateComponents([.year,.month,.day],from:day)
+        return (p.year ?? 0)*10000+(p.month ?? 0)*100+(p.day ?? 0)
+    }
     func runs(on day:Date) -> Bool {
-        enabled && activity.weekdays.contains(ReminderSchedule.calendar.component(.weekday,from:day))
+        enabled && quietDay != Self.localDay(day) && activity.weekdays.contains(ReminderSchedule.calendar.component(.weekday,from:day))
     }
     func scheduled(on day:Date) -> Date {
         ReminderSchedule.calendar.date(bySettingHour:hour,minute:minute,second:0,of:day)!
@@ -198,6 +206,25 @@ final class ReminderSchedule {
         save()
     }
     func toggleWave() { if !readOnly {wave.toggle(); save()} }
+
+    func workAlerts(_ now:Date)->[ReminderRule] {
+        rules.filter{$0.activity.spec.weekdaysOnly && $0.runs(on:now) && $0.acknowledged != $0.scheduled(on:now) &&
+            ($0.occurrence(on:now).fire>=now || due(at:now)?.activity==$0.activity)}
+    }
+    func quietWorkday(_ expected:[ReminderRule],now:Date)->Bool {
+        guard !readOnly,!expected.isEmpty,workAlerts(now)==expected else {return false}
+        let day=ReminderRule.localDay(now)
+        for rule in expected {rules[index(rule.activity)].quietDay=day}
+        save()
+        let after=expected.map{self[$0.activity]}
+        history.record("今天的上班和下班提醒","暂停工作提醒") { [weak self] in
+            guard let self,expected.map({self[$0.activity]})==after else {return false}
+            for rule in expected {self.rules[self.index(rule.activity)]=rule}
+            self.save()
+            return true
+        }
+        return true
+    }
 
     // Select the current time slot BEFORE checking acknowledgement or snooze.
     // Finishing a later item cannot uncover an earlier missed one on wake.

@@ -2,7 +2,7 @@
 set -euo pipefail
 clang++ -std=c++17 -fobjc-arc -framework AppKit test_shortcuts.mm -o test_shortcuts
 ./test_shortcuts
-for f in test_scenes test_actions test_life test_flow test_hop tracking test_motion taptest;do
+for f in test_scenes test_shoulders test_actions test_life test_flow test_hop tracking test_motion taptest;do
   clang++ -O3 -std=c++17 "$f.cpp" -o "$f"
   "./$f" >"$f.log"
   tail -1 "$f.log"

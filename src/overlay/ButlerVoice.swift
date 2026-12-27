@@ -6,9 +6,12 @@ import Speech
 // There is no path from audio callbacks to send(), confirm() or the calendar.
 @MainActor final class ButlerVoice:ObservableObject {
     enum Phase { case idle, authorizing, listening, finishing }
+    enum Topic { case general, weather, editing }
     @Published private(set) var phase:Phase = .idle
     @Published private(set) var status:String?
     @Published private(set) var draft:String?
+    @Published private(set) var alternatives=[String]()
+    private var topic=Topic.general
     var active:Bool { phase != .idle }
     private var seed=""
     private var generation=0
@@ -18,8 +21,20 @@ import Speech
     private var task:SFSpeechRecognitionTask?
     private var heard=false
 
-    func start(with text:String) {
+    // Only fixed vocabulary is used for recognition hints. Never include a
+    // calendar title, message history or a saved address.
+    static func hints(_ topic:Topic)->[String] {
+        let common=["奶绿","花店日历","待办","提醒我","上班","下班","明早","九点半","一刻钟","半个小时","带伞"]
+        switch topic {
+        case .weather:return ["淋雨","降水概率","雨量","外套","气温","出门","傍晚","通勤","几点下雨"]+common
+        case .editing:return ["提前","推迟","往后挪","改到","说错了","再早一点","十分钟","叫我","改成","路上","余量","还有","去掉"]+common
+        case .general:return common+["取快递","买菜","交电费","优先级","天气预报","会不会下雨","推迟到明天","晚饭后","出门","到家了","通勤","收工"]
+        }
+    }
+    func start(with text:String,topic:Topic = .general) {
         guard !active else {return}
+        self.topic=topic
+        alternatives=[]
         generation += 1
         let id=generation
         seed=text
@@ -90,7 +105,8 @@ import Speech
         req.requiresOnDeviceRecognition=true
         req.shouldReportPartialResults=true
         req.taskHint = .dictation
-        req.contextualStrings=["奶绿","待办","提醒我","优先级","上班","下班","花店日历","取快递","买菜","交电费","推迟到明天"]
+        req.addsPunctuation=true
+        req.contextualStrings=Self.hints(topic)
         self.engine=engine
         request=req
         Self.connect(node,format:format,request:req)
@@ -103,12 +119,14 @@ import Speech
         status="正在听普通话 · 点停止结束，最长 30 秒"
         task=recognizer.recognitionTask(with:req) { [weak self] result,error in
             let text=result?.bestTranscription.formattedString ?? ""
+            let options=result?.transcriptions.prefix(6).map(\.formattedString) ?? []
             let final=result?.isFinal == true
             let failed=error != nil
             DispatchQueue.main.async {
                 guard let self,self.generation==id else {return}
                 if !text.isEmpty {
                     self.draft=Self.merged(seed:self.seed,words:text)
+                    self.alternatives=Self.choices(seed:self.seed,best:text,hypotheses:options)
                     self.heard=true
                 }
                 if final || failed {
@@ -124,6 +142,19 @@ import Speech
     static func merged(seed:String,words:String) -> String {
         let clean=words.trimmingCharacters(in:.whitespacesAndNewlines)
         return seed+(seed.isEmpty || seed.last?.isWhitespace == true || clean.isEmpty ? "" : " ")+clean
+    }
+    static func choices(seed:String,best:String,hypotheses:[String])->[String] {
+        // Keep the recognizer's top result first, even when another time
+        // looks more plausible. Only the user can switch to an alternative.
+        var seen=Set<String>(),values=[String]()
+        for words in [best]+hypotheses {
+            let key=words.precomposedStringWithCompatibilityMapping.butlerTrimmed
+                .filter{!$0.isWhitespace && !"，,。！？!?".contains($0)}
+            guard !key.isEmpty,seen.insert(key).inserted else {continue}
+            values.append(merged(seed:seed,words:words))
+            if values.count==4 {break}
+        }
+        return values
     }
     private func endAudio() {
         if let engine {
@@ -146,6 +177,7 @@ import Speech
         }
     }
     func cancel() {
+        alternatives=[]
         if active {draft=seed;release(nil)}
         else {status=nil}
     }

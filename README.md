@@ -1,12 +1,15 @@
 # 明前奶绿桌宠 × 花店弹幕机
 
-把鼠标移到奶绿帽子的右上角，点「对话」，说一句「明早九点提醒我取花」。确认后，她会翻开手账。再点「日历」，就能看到明天的安排。
+说一句「明早九点提醒我取花」，再接一句「晚半小时」「顺便提前十分钟叫我」。奶绿会算好 **09:20 提醒，09:30 取花**。你确认后，她才把安排写进花店日历。
 
-**[下载 Mac 版 v2.0.0 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v2.0.0)　·　[离线说明](Mac/使用说明.txt)
+**[下载 Mac 版 v2.0.17 · DMG](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.dmg)**　·　[备用 ZIP](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.zip)　·　[版本与校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v2.0.17)　·　[离线说明](Mac/使用说明.txt)
 
-**v2.0.0 · 奶绿小管家**　[看 9 秒上手演示](https://yutaizhang2003.github.io/nailv-desktop/assets/preview.mp4)　·　[小管家使用指南](docs/garden-2.0.md)　·　[在线体验 18 个动作](https://yutaizhang2003.github.io/nailv-desktop/#actions)
+**v2.0.17 · 再睡半小时**　[看 9 秒上手演示](https://yutaizhang2003.github.io/nailv-desktop/assets/preview.mp4)　·　[小管家使用指南](docs/garden-2.0.md)　·　[在线体验 21 个动作](https://yutaizhang2003.github.io/nailv-desktop/#actions)
 
-- **安排一天**　用文字或普通话记待办、设重复提醒、找空档。保存前可以改时间和标题，写错了也能撤销。
+- **接着聊，接着改**　用文字或普通话记待办、设重复提醒、找空档。刚保存的日程也能继续改时间、标题和提前量，核对后再保存。[试试视频里的三句话](docs/garden-2.0.md#对话改时间)。
+- **今天带伞吗**　输入「明天出门要带伞吗」，可手选城市或按需使用 Mac 位置。天气需要联网，无需 AI 密钥。
+- **AI 奶绿**　可选 GPT、Claude、Gemini 或 DeepSeek，改进了对话口吻和上下文处理。可单独开启 LAPLACE 公开资料检索。[连接和费用说明](docs/garden-2.0.md)。
+- **三个新动作**　整理刘海、撑脸发呆、低头玩手机。优化了抬手与放下时的肩线和袖口，现有 12 个日常动作和 9 幕场景。
 - **早晚各一份小报**　早上看今天的安排，晚上回顾完成的事，还能把未完成的待办移到明天。两份都可以单独设置时间。
 - **工作时陪在桌边**　[花店弹幕机](#任务弹幕)显示 Codex、ChatGPT、Claude 和 Cowork 任务。点置顶的完成卡可以回到客户端。休息时，右键奶绿就能点播[场景动作](#日常动作与场景动作)。
 
@@ -15,6 +18,8 @@
 ![明前奶绿挥手，旁边是 Codex 完成卡片和 Claude 任务气泡。画面使用示例任务。](docs/cover.jpg)
 
 ## 开始使用
+
+**从旧公开版升级**　先从菜单栏分别退出奶绿和花店弹幕机，再把新版拖到「应用程序」并选择「替换」。原有数据保存在应用包之外。若 macOS 再次询问钥匙串权限，请核对应用名和服务名称后自行决定是否允许。
 
 需要 **Apple 芯片 Mac（M 系列）和 macOS 13 或以上**。桌宠和本地提醒可离线运行，无需另装 Live2D、Xcode、Node.js 或 Python。暂不提供 Intel、Windows 或手机端程序。
 
@@ -85,7 +90,9 @@
 
 ## 日常动作与场景动作
 
-右键奶绿或点菜单栏的叶子，打开「场景动作」。可以单独点播，也可以选「依次播放九个场景」看完 **71 秒**的静音动画。中途选「结束场景」或切换动作，奶绿会先收手。播放场景无需新增权限。
+右键奶绿或点菜单栏的叶子，打开「日常动作」即可点播。本版新增 **整理刘海、撑脸发呆、低头玩手机**，共 12 个日常动作。选择「自然待机」并打开「待机时随机做动作」，奶绿就会偶尔做这些动作。手机画面是绘制的道具，不读取真实消息。
+
+在「场景动作」里可以单独点播，也可以选「依次播放九个场景」看完 **71 秒**的静音动画。中途选「结束场景」或切换动作，奶绿会先收手。播放场景无需新增权限。
 
 <p align="center">
   <img src="docs/scenes.jpg" width="480" alt="奶绿在便利店拿伞、花店浇花、电脑前打游戏、唱歌、放烟花、玩健身环、解说足球、读奶典和收到莉莉丝消息的九幕预览">
@@ -194,7 +201,9 @@
 
 ## 本地数据与隐私
 
-**AI 默认关闭。** 使用 AI 闲聊时，模型会收到当前消息、口吻、上下文和启用的相关偏好。「智能排程」在本机查日历和冲突，只有主动点「AI 解析」才向模型发送这条要求和本机时间。资料室在你检索时把关键词发送给 LAPLACE。
+**AI 默认关闭。** 使用 AI 闲聊时，模型会收到当前消息、口吻、上下文和启用的相关偏好。「智能排程」在本机查日历和冲突，只有主动点「AI 解析」才向模型发送这条要求和本机时间。手动检索会把你输入的关键词发至 LAPLACE。「资料室 → 聊天时自动查资料」默认关闭。打开后，奶绿口吻下的 Mac 和微信 AI 闲聊可以用预设关键词检索，相关片段会随对话发给所选模型。
+
+天气通过 Open-Meteo 查询。手选城市会发送地名和相应坐标。选择跟随 Mac 时仅在查询时请求位置，发送前坐标取整至 0.1°。微信不能调用 Mac 定位。
 
 长期偏好需明确说「记住」。开启「两端接着聊」后，Mac 可保存最近 6 轮 AI 对话。偏好和续聊记录保存在本机文件中，没有额外加密。可在「奶绿小管家 → AI、费用和记忆」查看、删除或停用。清除本机记录不会撤回已发送的内容。
 
@@ -214,10 +223,10 @@
 
 ## 校验与更新
 
-下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.0/nailv-desktop-v2.0.0-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
+下载 [DMG 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.dmg.sha256) 和 [磁盘映像](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.dmg) 到同一目录，在该目录中运行以下命令。使用备用 ZIP 时下载 [ZIP 校验文件](https://github.com/YutaiZhang2003/nailv-desktop/releases/download/v2.0.17/nailv-desktop-v2.0.17-macOS-arm64.zip.sha256)，将命令里的 `.dmg` 换成 `.zip`。
 
 ```sh
-shasum -a 256 -c nailv-desktop-v2.0.0-macOS-arm64.dmg.sha256
+shasum -a 256 -c nailv-desktop-v2.0.17-macOS-arm64.dmg.sha256
 ```
 
 **从旧版升级**　从菜单栏的叶子和双气泡分别退出桌宠和弹幕机。将新版拖到「应用程序」，选择「替换」，再从「应用程序」打开。原有公开版的本机偏好设置会保留。首次升级到 2.0 时会备份旧版个人日程、待办和日常提醒。可在[备份与恢复](docs/garden-2.0.md#旧版数据与恢复)中检查。若聊天窗口连接提示需要授权，请在「花店设置 → 连接与授权」检查状态。
@@ -229,9 +238,9 @@ shasum -a 256 -c nailv-desktop-v2.0.0-macOS-arm64.dmg.sha256
 | 目录 | 内容 |
 | --- | --- |
 | [Mac](Mac) | 可直接运行的应用与中文使用说明 |
-| [src/pet](src/pet) | 桌宠 2.7.0，Objective-C++、Metal、对话动作与交互测试 |
-| [src/overlay](src/overlay) | 弹幕机 1.16.0，SwiftUI、AppKit、SQLite、花店设置、日历、小管家、早晚报和微信接口 |
-| [src/launcher](src/launcher) | 组合启动器 2.0.0，管理系统登录项，依次打开两个组件并避免重复启动 |
+| [src/pet](src/pet) | 桌宠 2.8.2，Objective-C++、Metal、对话动作与交互测试 |
+| [src/overlay](src/overlay) | 弹幕机 1.16.14，SwiftUI、AppKit、SQLite、花店设置、日历、小管家、早晚报和微信接口 |
+| [src/launcher](src/launcher) | 组合启动器 2.0.17，管理系统登录项，依次打开两个组件并避免重复启动 |
 
 仅重新编译才需要安装带 Swift 编译器和 macOS SDK 的 Xcode 命令行工具。在 Apple 芯片 Mac 上保留完整仓库，从根目录运行以下命令。
 
@@ -247,6 +256,8 @@ bash build.sh test
 ```sh
 bash src/pet/welcome.sh 'Mac/花店桌宠与弹幕机.app/Contents/Helpers/明前奶绿.app/Contents/Resources/Nailv' Welcome-new.mov
 ```
+
+肩袖纹理在 `src/pet/Costume.png`，与 `Shoulder.hpp` 中的网格坐标配套。打包时会将它复制到新应用的模型纹理目录。运行 `bash build.sh test` 可检查不同帧率下抬手、收手和中断动作时的肩线及握持位置。
 
 场景图集已随源码提供。修改道具时，在临时目录安装 @napi-rs/canvas，将 src/pet 里的 stage-art.mjs 和 Keepsake.png 复制到同一目录。运行 node stage-art.mjs，把生成的 Stage.png 和 StageAtlas.hpp 一起放回 src/pet 后重新构建。
 

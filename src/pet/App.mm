@@ -5,7 +5,7 @@
 #include "PetShortcuts.hpp"
 enum class BoardDestination { Show, Settings, Butler, Calendar };
 using namespace tea;
-enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Settings,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes};
+enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Settings,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,HairTuck,RestCheek,ScrollPhone,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes};
 @class Companion;
 @interface CharacterView : MTKView
 @property(weak) Companion *host;
@@ -23,6 +23,7 @@ enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,E
  NSInteger afterScene;
  BOOL mixScenes;
  int untilScene,lastScene;
+ Scene lastGesture;
  double testPeak,testDrift;
  Pose screenPose;
  GestureHandoff release;
@@ -101,6 +102,9 @@ static const int heights[]={196,280,392,518};
    if(i==int(tea::Action::Pout))item.toolTip=@"也可以双击奶绿";
  }
  [self add:gestures name:@"不许复读！" tag:EchoBubble symbol:@"bubble.left.and.bubble.right"].toolTip=@"把「本质上来说」一个一个戳破";
+ [self add:gestures name:@"整理刘海" tag:HairTuck symbol:@"comb"].toolTip=@"把碎发轻轻拨到耳边";
+ [self add:gestures name:@"撑脸发呆" tag:RestCheek symbol:@"cloud"].toolTip=@"托着脸走神一会儿";
+ [self add:gestures name:@"低头玩手机" tag:ScrollPhone symbol:@"iphone"].toolTip=@"刷两下手机，看到有趣的东西偷笑";
  NSMenuItem *more=[[NSMenuItem alloc]initWithTitle:@"日常动作" action:nil keyEquivalent:@""];
  more.image=[NSImage imageWithSystemSymbolName:@"sparkle" accessibilityDescription:nil];
  more.submenu=gestures;[actions addItem:more];
@@ -379,10 +383,12 @@ static const int heights[]={196,280,392,518};
    afterScene=tag==StopScene?0:tag;
    theatre.cancel();[self syncPlayback];return;
  }
- if(tag==PolishGlasses||tag==EchoBubble){
+ static_assert(ScrollPhone-PolishGlasses+1==int(Scene::None)-int(Scene::Polish));
+ if(tag>=PolishGlasses&&tag<=ScrollPhone){
    [self cancelJump];[self endDaily];
    motion.lastTap=motion.smileAt=-20;
-   theatre.begin(tag==EchoBubble?Scene::Echo:Scene::Polish);
+   lastGesture=Scene(int(Scene::Polish)+tag-PolishGlasses);
+   theatre.begin(lastGesture);
    [self syncPlayback];return;
  }
  if(tag>=SceneStart&&tag<=Tour){
@@ -406,7 +412,7 @@ static const int heights[]={196,280,392,518};
  [self syncPlayback];
 }
 -(void)choose:(NSMenuItem*)s{
- if((s.tag>=DailyStart&&s.tag<=EchoBubble)||(s.tag>=SceneStart&&s.tag<=StopScene)||
+ if((s.tag>=DailyStart&&s.tag<=ScrollPhone)||(s.tag>=SceneStart&&s.tag<=StopScene)||
     s.tag==Jump||(s.tag>=Once&&s.tag<=Calm)){[self request:s.tag];return;}
  switch(s.tag){
   case Settings:case ShowBoard:[self openBoard:s.tag==Settings?BoardDestination::Settings:BoardDestination::Show];return;
@@ -458,12 +464,9 @@ static const int heights[]={196,280,392,518};
     int i=daily.next()%sceneCount;
     if(i==lastScene)i=(i+1+daily.next()%(sceneCount-1))%sceneCount;
     [self request:SceneStart+i];
-  }else if(idle&&daily.active()&&daily.current==int(tea::Action::AdjustGlasses)&&daily.next()%2){
-    // Split the glasses slot with the existing adjustment. No extra wakeups,
-    // and no change to the separate ambient scene opt-in.
-    [self request:PolishGlasses];
-  }else if(idle&&daily.active()&&daily.current==int(tea::Action::Ponder)&&daily.next()%2){
-    [self request:EchoBubble];
+  }else if(idle&&daily.active()){
+    const auto gesture=tea::daily::alternate(daily,lastGesture,NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion);
+    if(gesture!=Scene::None)[self request:PolishGlasses+int(gesture)-int(Scene::Polish)];
   }
   const bool acting=daily.active();
   // Hold the first, neutral frame until the previous hand can let go.
@@ -574,7 +577,7 @@ static const int heights[]={196,280,392,518};
     [self->view mouseDragged:click(NSEventTypeLeftMouseDragged,0)];
     [self->view mouseUp:click(NSEventTypeLeftMouseUp,0)];
     passed&=!self->hop.active&&self->view.dragged;
-    passed&=self->gestures.numberOfItems==EchoBubble-DailyStart+1;
+    passed&=self->gestures.numberOfItems==ScrollPhone-DailyStart+1;
     passed&=[[self->actions itemWithTag:ShowBoard].title isEqualToString:@"打开花店弹幕机"];
     passed&=[[self->actions itemWithTag:Settings].title isEqualToString:@"花店设置…"];
     [self choose:[self->actions itemWithTag:Hide]];
@@ -627,6 +630,20 @@ static const int heights[]={196,280,392,518};
     passed&=self->theatre.frame.id==Scene::Echo&&!self->theatre.tour;
     for(int n=0;n<390;n++)self->theatre.tick(1./60,self->motion.pose);
     passed&=!self->theatre.active();
+    NSArray<NSString *> *routines=@[@"整理刘海",@"撑脸发呆",@"低头玩手机"];
+    passed&=routines.count==ScrollPhone-HairTuck+1;
+    for(int tag=HairTuck;tag<=ScrollPhone;tag++){
+      NSMenuItem *item=[self->gestures itemWithTag:tag];
+      passed&=[item.title isEqual:routines[tag-HairTuck]]&&item.target==self&&item.image!=nil;
+      [self choose:item];
+      auto id=Scene(int(Scene::Hair)+tag-HairTuck);
+      passed&=self->theatre.frame.id==id&&!self->theatre.tour&&!self->daily.active();
+      for(int n=0;n<120;n++)self->theatre.tick(1./60,self->motion.pose);
+      passed&=self->theatre.frame.contact>.99;
+      [self choose:[self->scenarios itemWithTag:StopScene]];
+      for(int n=0;n<85;n++)self->theatre.tick(1./60,self->motion.pose);
+      passed&=!self->theatre.active();
+    }
     for(int i=0;i<sceneCount;i++){
       NSMenuItem *item=[self->scenarios itemWithTag:SceneStart+i];
       passed&=item!=nil&&item.target==self&&[item.title isEqualToString:[NSString stringWithUTF8String:sceneNames[i]]];
@@ -670,7 +687,7 @@ static const int heights[]={196,280,392,518};
     fprintf(stderr,"Local reaction dispatch, prop selection, priority and quiet-mode checks %s\n",passed?"passed":"failed");
     fprintf(stderr,"%d scene choices, tour, pause, cancel and queued switch %s\n",sceneCount,passed?"passed":"failed");
     fprintf(stderr,"Closing-time wave, pause and duplicate checks %s\n",passed?"passed":"failed");
-    fprintf(stderr,"app test %s, frames=%d, in-place hop (%.1f pt, x drift %.1f), drag, pause, click, double click, 9 actions, idle toggle, transparent panel and menu\n",passed?"passed":"failed",self->drawCount,self->testPeak,self->testDrift);
+    fprintf(stderr,"app test %s, frames=%d, in-place hop (%.1f pt, x drift %.1f), drag, pause, click, double click, %ld actions, idle toggle, transparent panel and menu\n",passed?"passed":"failed",self->drawCount,self->testPeak,self->testDrift,(long)self->gestures.numberOfItems);
     if(!passed)exit(3);[NSApp terminate:nil];
   });
  }

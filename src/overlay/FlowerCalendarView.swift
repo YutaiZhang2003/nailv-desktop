@@ -267,12 +267,13 @@ struct EventEditor: View {
         var copy=draft
         copy.recurrence=nil
         if let kind,!draft.isLive,!single {
+            if copy.trip != nil && FlowerEvent.choices.contains(copy.lead) {copy.trip=nil}
             copy.recurrence=FlowerRepeat(kind,start:draft.start,weekdays:Array(weekly),until:limited ? GardenDay(end):nil)
         }
         return copy
     }
     private var valid: Bool {
-        guard !FlowerEvent.normalized(draft.title).isEmpty && draft.title.count<=60 else {return false}
+        guard !FlowerEvent.normalized(draft.title).isEmpty && draft.title.count<=60 && updated.validLead else {return false}
         if let rule=updated.recurrence {
             if rule.kind == .weekly && weekly.isEmpty {return false}
             return rule.valid && rule.first(onOrAfter:FlowerCalendar.calendar.startOfDay(for:draft.start)) != nil
@@ -348,6 +349,7 @@ struct EventEditor: View {
         if draft.isLive && !existing { return "排期已变更，请关闭后重新选择直播。" }
         if draft.isLive && draft.start < Date() { return "已过预定开播时间，不会补发提醒。" }
         if let rule=updated.recurrence {
+            if !updated.validLead {return "自定义出门时间只适用于单次日程。改成重复前，请选择一个常规提醒时间。"}
             if rule.kind == .weekly && weekly.isEmpty {return "请至少选择一个星期。"}
             if !valid {return "请检查日程名称、开始和结束日期。"}
             let after=Date().addingTimeInterval(Double(max(0,draft.lead))*60)
@@ -422,7 +424,7 @@ struct EventEditor: View {
                 Text("弹幕提醒")
                 Spacer()
                 Picker("弹幕提醒",selection:$draft.lead) {
-                    ForEach(FlowerEvent.choices,id:\.self) { Text(FlowerEvent.label($0)).tag($0) }
+                    ForEach(draft.leadChoices,id:\.self) { Text(FlowerEvent.label($0)).tag($0) }
                 }.labelsHidden().frame(width:161)
             }
             .disabled(draft.isLive && (!existing || draft.start <= Date()))

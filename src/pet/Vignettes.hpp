@@ -2,17 +2,19 @@
 #include "Actions.hpp"
 
 namespace tea {
-enum class Scene { Rain, Garden, Game, Song, Fireworks, Ring, Football, Book, Reply, Polish, Echo, None };
+enum class Scene { Rain, Garden, Game, Song, Fireworks, Ring, Football, Book, Reply, Polish, Echo, Hair, Rest, Scroll, None };
 // All entries from Polish onwards are daily gestures, outside the scene tour.
 inline bool paired(Scene s){return s>=Scene::Ring&&s<Scene::None;}
+inline bool everyday(Scene s){return s>=Scene::Hair&&s<Scene::None;}
+inline bool oneHand(Scene s){return s==Scene::Hair||s==Scene::Rest;}
 inline double releaseTime(Scene id){
- if(id>=Scene::Ring&&id<=Scene::Reply)return 1.36;
+ if((id>=Scene::Ring&&id<=Scene::Reply)||everyday(id))return 1.36;
  return id==Scene::Echo||id==Scene::Rain||id==Scene::Game?1.21:.795;
 }
 constexpr int sceneCount=int(Scene::Polish);
 constexpr const char* sceneNames[]={"便利店 · 拿透明伞","花店 · 给百合浇水","电脑前 · 打游戏","歌回 · 唱歌","花火 · 卡绿",
  "健身环大冒险","花店足球解说员","奶典公开处刑","卡绿 · 挺好的"};
-constexpr double durations[]={7.8,7.6,8.,8.6,7.2,8.8,7.6,8.2,7.2,6.8,6.4};
+constexpr double durations[]={7.8,7.6,8.,8.6,7.2,8.8,7.6,8.2,7.2,6.8,6.4,4.8,6.6,6.8};
 static_assert(sizeof(sceneNames)/sizeof(*sceneNames)==sceneCount);
 static_assert(sizeof(durations)/sizeof(*durations)==int(Scene::None));
 constexpr double tourSeconds=[](){double d=0;for(int i=0;i<sceneCount;i++)d+=durations[i];return d;}();
@@ -200,6 +202,29 @@ inline double poke(double t,int i){
 }
 }
 
+// Keep the accents shared by the face, cloth and the point of contact.
+namespace daily {
+// Share the normal idle timer. A None result leaves the rig clip chosen
+// by ActionPlayer in place. Never queue another full scene here.
+inline Scene alternate(ActionPlayer& player,Scene previous,bool reduced){
+ constexpr int count=int(Scene::None)-int(Scene::Hair);
+ // Six relaxed clips plus the two earlier gestures and the new ones.
+ if(!reduced&&int(player.next()%(8+count))<count){
+   int i=player.next()%count;
+   if(int(Scene::Hair)+i==int(previous))i=(i+1+player.next()%(count-1))%count;
+   return Scene(int(Scene::Hair)+i);
+ }
+ if(player.current==int(Action::AdjustGlasses)&&player.next()%2)return Scene::Polish;
+ if(player.current==int(Action::Ponder)&&player.next()%2)return Scene::Echo;
+ return Scene::None;
+}
+inline double brush(double t){return ease(1.64,2.49,t);}
+inline double lean(double t){return span(t,1.16,2.03,4.83,5.46);}
+inline double swipe(double t,int side){
+ auto flick=[&](double at){return span(t,at,at+.24,at+.31,at+.64);};
+ return side?flick(2.78):flick(1.87)+flick(4.57);
+}
+}
 struct SceneFrame {
  Scene id=Scene::None;
  double t=0,duration=0,alpha=0,remainingTime=100,zoom=1,dx=0,dy=0,contact=0,canOpacity=0;
@@ -408,6 +433,33 @@ struct SceneFrame {
     smile=span(t,4.99,5.24,5.55,5.93);blink(1.02);blink(3.72);break;
    }
 
+   case Scene::Hair:{
+    const double turn=span(t,.27,1.45,2.55,4.14),stroke=daily::brush(t);
+    tilt=5.7*turn-2.1*beat(t-2.78,.53);yaw=turn*(5.4+5*stroke);
+    pitch=-6*turn+5.1*beat(t-2.61,.55);drop=.34*turn-.095*beat(t-2.58,.49);
+    gx=-.68*span(t,.21,.63,1.54,2.17)+.28*beat(t-3.,.51);gy=-.37*turn;
+    blink(.57);blink(3.66);smile=span(t,1.89,2.17,2.41,2.79);
+    mouth=.17*beat(t-2.74,.28);break;
+   }
+   case Scene::Rest:{
+    const double lean=daily::lean(t),notice=beat(t-5.06,.26);
+    const double drift=span(t,2.18,3.51,4.33,5.02);
+    tilt=9.4*lean+1.1*w-2.1*notice;yaw=5.3*drift-3*lean;
+    pitch=-10*lean+6*drift+7*notice;drop=.72*lean+.12*beat(t-2.12,.33)-.27*notice;
+    gx=-.47*span(t,.39,1.01,2.15,3.13)+.8*drift;gy=-.39*lean+.87*drift;
+    eyes=1.-.32*lean+.23*notice;
+    blink(1.12);blink(4.74);blink(5.36);mouth=.25*notice;break;
+   }
+   case Scene::Scroll:{
+    const double read=span(t,.52,1.45,5.28,6.2);
+    const double flick=daily::swipe(t-.105,0)+daily::swipe(t-.105,1);
+    const double amused=span(t,3.28,3.7,4.06,4.46);
+    tilt=read*(1.54*w-2.35)+4.7*amused;
+    pitch=-15*read+2.5*flick+5.7*amused;drop=.37*read+.053*w-.088*amused;
+    yaw=2.5*w;gx=read*(.22*wave(t,.78)+.12*w);gy=-.94*read+.28*flick;
+    eyes=1.-.115*read;smile=.95*amused;mouth=.34*amused+.1*beat(t-4.18,.13);
+    blink(1.32);blink(5.25);break;
+   }
    default:return live;
   }
   // Keep the instantaneous reach velocity on cancellation. A
@@ -420,9 +472,11 @@ struct SceneFrame {
   const bool lighting=id==Scene::Fireworks&&!wishing;
   // Skip the long, nearly still lead-in of the cup gesture. At liftoff
   // the hands are already turning as the rocket clears the launch stand.
+  if(everyday(id)){start=.06;hand=1.17;}
+  const double travel=everyday(id)?1.6:1.28;
   const double u=std::clamp((t-start)/.30,0.,1.);
-  const double up=wishing?(t-start+.27*u*(2.-u))/1.17:(t-start)/1.28;
-  const double down=lighting?(show::launch-t)/(show::launch-show::ignition):(left-.09)/1.28;
+  const double up=wishing?(t-start+.27*u*(2.-u))/1.17:(t-start)/travel;
+  const double down=lighting?(show::launch-t)/(show::launch-show::ignition):(left-.09)/travel;
   // Keep a gentle wrist speed through the shortest projected forearm
   // pose when the user interrupts either two-handed gesture.
   const double coast=(paired(id)||id==Scene::Rain||wishing)?r*r*r*r*r*r:r*r;
@@ -438,6 +492,7 @@ struct SceneFrame {
   if(!twoHands)p[SleeveR]+=(.16*w)*a*ease(.55,1,time);
   p[SleeveR]+=live[SleeveR]*(1-a);if(twoHands||id==Scene::Song)p[SleeveL]+=live[SleeveL]*(1-a);
   ActionPlayer::syncHands(p);
+  if(oneHand(id)){p[FoldL]=0;p[SleeveL]=live[SleeveL];}
   if(id==Scene::Garden){
     canOpacity=ease(.76,1,time)*ease(.47,.735,remaining);
     // Roll the supporting palm upwards just before it takes the weight.
@@ -448,6 +503,9 @@ struct SceneFrame {
     p[SleeveL]=support[SleeveL]+(1.-a)*live[SleeveL];
   }
   contact=paired(id)?ease(.29,.99,time):wishing?ease(.42,.87,time):ease(.44,.99,time);
+  // Ease the angular travel once. Double easing concentrates all the
+  // speed at mid-lift, especially when interrupting a gesture.
+  if(everyday(id))contact=id==Scene::Scroll?ease(.27,.99,time):time*time*(3-2*time);
   if(id==Scene::Rain)contact=ease(.22,.92,time);
   // Only a planted hand can change the last position on the mat.
   // Keep that position when a scene is stopped between two clicks.

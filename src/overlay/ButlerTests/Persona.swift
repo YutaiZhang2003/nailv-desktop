@@ -66,5 +66,65 @@ enum PersonaTests {
             }
         }
         print("PASS both tones across all four chat providers, no persona or previous messages in scheduling")
+
+        // Use made-up scenes. A later turn can narrow the excuse, let her
+        // off the hook or change what the last button press would have done.
+        typealias Act=FlowerPersona.Improv
+        func thread(_ lines:[String])->[FlowerTurn] {
+            var turns=[FlowerTurn]()
+            for line in lines {
+                if !turns.isEmpty {turns.append(FlowerTurn(fromMe:false,text:"zz-assistant-fixture"))}
+                turns.append(FlowerTurn(fromMe:true,text:line))
+            }
+            return turns
+        }
+        let boast="你不是说不喝饮料吗？那这是什么？"
+        let proof="你那根吸管还挂在上面。"
+        let admit="我没怪你，专门给你买的呀。"
+        let caught="我还没说少了什么，你怎么先把袋子藏起来了？"
+        let fall="这关的小怪刚才把你撞到山下了，要不读档？"
+        let twist="好消息是自动存档了，坏消息是已经掉下去了。"
+        let scenes:[([String],Act)]=[
+            (["奶姐，你说你什么都敢吃，那我上菜了哦？"],.dare),
+            (["这游戏可真公平，我方刚复活就死了。"],.irony),
+            ([boast],.bluff),([boast,proof],.cornered),([boast,proof,admit],.relief),
+            ([caught],.slip),([caught,admit],.relief),([fall],.mishap),([fall,twist],.setback),
+            (["我被小怪一巴掌打回城了，笑死。"],.spectating),
+            (["我又被小怪拍回城了。","一加载，又回到原地了。"],.spectating),
+            (["那个BOSS只剩一丝血了，居然还回血！"],.mishap)]
+        for (lines,action) in scenes {
+            let turns=thread(lines)
+            for phone in [true,false] {
+                let prompt=FlowerPersona.prompt(for:turns,tone:.nailv,phone:phone)
+                precondition(prompt.contains(action.style) && !prompt.contains("→"),"missed beat \(action) for \(lines)")
+                precondition(!prompt.contains("zz-assistant") && !prompt.contains(lines.last!))
+                precondition(!FlowerPersona.prompt(for:turns,tone:.simple,phone:phone).contains(action.style))
+            }
+        }
+        for lines in [[boast,"你能看到我桌面上还开着什么吗？"],[boast,"换个话题，门还开着。"],
+                      [boast,"吃饭去了。",admit],[fall,"我最近很难过，不想说话。"],[fall,"明天十点提醒我读档。"],
+                      [fall,"怎么恢复自动存档？"],["你觉得这游戏好玩吗？"],["你能查到我的浏览记录吗？"],
+                      ["你怎么知道我的名字？"],["我没说过我住哪，你怎么知道？"],["我不是说存档，我说的是备份。"],["认真讲，关底那个BOSS怎么打？"],
+                      ["我刚才读档失败了，能不能教我怎么恢复？"],["你不是说你看不到我吗？现在又看得到了？"],
+                      ["你说你不记得我了，那你还记得我的生日吗？"],["你不是说不会自己发微信吗？怎么又发了？"],
+                      ["这游戏刚才又崩溃了，我很沮丧。"],["我上次面试老板说BOSS直聘上的职位已招满。"]] {
+            let prompt=FlowerPersona.prompt(for:thread(lines),tone:.nailv)
+            precondition(!prompt.contains("他递过来的小剧场"),"inappropriate banter: \(lines)")
+        }
+        for provider in FlowerProvider.allCases {
+            let model=FlowerModel(provider:provider,model:provider.suggested)
+            for phone in [true,false] {
+                let request=try model.request(thread([fall,twist]),key:"fixture",phone:phone)
+                let inSystem=instructions(provider,try body(request))
+                precondition(inSystem.contains(Act.setback.style) && !inSystem.contains(twist) && !inSystem.contains("zz-assistant"))
+                precondition(!inSystem.contains("替对方高兴"))
+                precondition(inSystem.contains("微信私聊")==phone)
+            }
+        }
+        let hushed=FlowerPersona.prompt(for:thread(["我没说是谁拿的，你怎么连吃了几口都知道？"]),tone:.nailv)
+        precondition(hushed.contains("不能编一个记忆"))
+        let repeated=FlowerPersona.prompt(for:[.init(fromMe:true,text:fall),.init(fromMe:false,text:"等、等一下！"),.init(fromMe:true,text:twist)],tone:.nailv)
+        precondition(repeated.contains("别再喊停"))
+        print("PASS improvised banter, third-turn relief, game perspectives, setbacks and task boundaries")
     }
 }

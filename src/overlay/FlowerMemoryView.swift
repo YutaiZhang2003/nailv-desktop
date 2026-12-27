@@ -125,7 +125,7 @@ struct FlowerMemoryView:View {
                     Text(option.provider.host).textSelection(.enabled)
                 } else {Text("当前没有启用 AI。")}
                 Text("本机指令和早晚报不调用模型。AI 由所选服务商按你的 API 账户计费。自动闲聊也可能产生费用，关闭后仍可用微信查改日程。")
-                Text("普通 AI 对话会发送本条文字、口吻、最近上下文和启用的相关偏好。AI 排程只发送要求和本机时间。资料室仅在主动检索时发送关键词。")
+                Text("普通 AI 对话会发送本条文字、口吻、最近上下文、相关偏好及参考资料。AI 排程只发送要求和本机时间。资料室的自动查询可关闭，开启后只向 LAPLACE 发送预设关键词。")
                 Text("偏好和开启续聊后的记录存于本机文件，未额外加密。清除记录不撤回微信或服务商已收到的内容。关闭续聊后，当前窗口仍可保留临时上下文。")
                 let items=chat.memory.recent(for:chat.active)
                 Text("保存在 Mac 的对话 · \(items.count) / 6 轮").fontWeight(.semibold)

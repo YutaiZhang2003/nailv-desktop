@@ -11,6 +11,7 @@ import AppKit
     private var alert: Task<Void,Never>?
     private var calendarAlert: Task<Void,Never>?
     private var briefAlert:Task<Void,Never>?
+    private var weatherTask:Task<Void,Never>?
     private var assistant:WeixinButler?
     private var cloud:FlowerChat?
     private var latestPrivateMessage:Date?
@@ -52,13 +53,15 @@ import AppKit
     // nor an existing daily-reminder subscription can opt a user into it.
     var syncEnabled:Bool { assistant != nil && prefs.bool(forKey:"wxButlerSync") }
     var calendarEnabled:Bool { syncEnabled && prefs.bool(forKey:"wxCalendarPush") }
-    func share(diary:FlowerCalendar,todos:GardenTodos,cloud:FlowerChat?=nil) {
-        assistant=WeixinButler(diary:diary,todos:todos,schedule:schedule)
+    func share(diary:FlowerCalendar,todos:GardenTodos,cloud:FlowerChat?=nil,weatherAPI:FlowerTransport=FlowerHTTPS()) {
+        weatherTask?.cancel()
+        assistant=WeixinButler(diary:diary,todos:todos,schedule:schedule,prefs:prefs,weatherAPI:weatherAPI)
         self.cloud=cloud
         cloud?.weixinConnection(account?.boundAt,sync:syncEnabled)
     }
     func setSync(_ enabled:Bool) {
         guard !enabled || (bound && assistant != nil) else {return}
+        weatherTask?.cancel()
         assistant?.reset()
         prefs.set(enabled,forKey:"wxButlerSync")
         cloud?.weixinConnection(account?.boundAt,sync:syncEnabled)
@@ -80,6 +83,7 @@ import AppKit
     }
     var onScheduleChange:(()->Void)?
     func resetDraft(){
+        weatherTask?.cancel()
         assistant?.reset()
         calendarAlert?.cancel()
         if calendarEnabled {prefs.set(now(),forKey:"wxCalendarSince")}
@@ -160,6 +164,7 @@ import AppKit
         } catch { if id==generation {report("locked","钥匙串暂不可用，请重试")} }
     }
     private func stop() {
+        weatherTask?.cancel();weatherTask=nil
         briefAlert?.cancel();briefAlert=nil
         generation=UUID()
         login?.cancel();login=nil;inbox?.cancel();inbox=nil
@@ -297,6 +302,7 @@ import AppKit
               sentAt.timeIntervalSince(now)<=60,now.timeIntervalSince(sentAt)<=600,
               latestPrivateMessage.map({sentAt >= $0}) ?? true else {return "这条消息的时间较早或不完整，未交给模型，也没有改动记忆。"}
         guard !prefs.bool(forKey:"wxMemoryOnly") else {return "钥匙串暂时不可用，微信 AI 已暂停。"}
+        assistant.endFollowUp()
         if let command {return cloud.handleMemory(command,phone:true)}
         guard cloud.phoneReady else {return "请先在 Mac 上选择模型并保存密钥。日程和待办照常可用。"}
         guard !FlowerMemory.sensitive(text) else {return "这条消息可能包含敏感信息，已留在本机处理，没有交给模型。"}
@@ -305,6 +311,20 @@ import AppKit
             return await self.transmit(reply,using:current,reminder:false,id:id)
         }
         return accepted ? "" : "前面还有几条消息正在回复，请稍后再试。"
+    }
+    // An authenticated private query can use a city, never the Mac's location.
+    // Keep polling for reminders and revocations while the weather loads.
+    private func lookupWeather(_ query:WeatherQuestion,assistant:WeixinButler,now:Date,id:UUID) {
+        assistant.endFollowUp()
+        weatherTask?.cancel()
+        weatherTask=Task { [weak self] in
+            let answer:String
+            do {answer=try await assistant.weather.query(query,now:now).text}
+            catch {answer=(error as? WeatherIssue)?.message ?? WeatherIssue.unavailable.message}
+            guard !Task.isCancelled,let self,self.generation==id,self.syncEnabled,
+                  self.assistant===assistant,let owner=self.account else {return}
+            await self.transmit(answer,using:owner,reminder:false,id:id)
+        }
     }
     private func listen() {
         inbox?.cancel()
@@ -339,6 +359,15 @@ import AppKit
                         let sentAt=ms > 0 ? Date(timeIntervalSince1970:ms/1000) : nil
                         var response:String
                         if self.syncEnabled,let assistant=self.assistant {
+                            if let query=assistant.weather.question(command,now:now) {
+                                guard let sentAt,(-60...600).contains(now.timeIntervalSince(sentAt)),
+                                      self.latestPrivateMessage.map({sentAt >= $0}) ?? true else {continue}
+                                self.latestPrivateMessage=sentAt
+                                self.lookupWeather(query,assistant:assistant,now:now,id:id)
+                                continue
+                            }
+                            self.weatherTask?.cancel()
+                            assistant.weather.endTopic()
                             if let sentAt {self.latestPrivateMessage=max(sentAt,self.latestPrivateMessage ?? sentAt)}
                             if let reply=self.conversationalReply(command,assistant:assistant,now:now,sentAt:sentAt,id:id) {
                                 if !reply.isEmpty {await self.transmit(reply,using:active,reminder:false,id:id)}

@@ -105,6 +105,16 @@ struct GardenTodo: Codable, Identifiable, Equatable {
         }
         return commit(copy)
     }
+    // Validate the complete batch before a single write and one undo step.
+    func buy(_ rows:[GardenTodo],now:Date)->Bool {
+        guard !locked,(1...12).contains(rows.count),let day=rows.first?.day,day>=GardenDay(now),
+              day.date() != nil,Set(rows.map(\.title)).count==rows.count,
+              Set((items+rows).map(\.id)).count==items.count+rows.count,
+              rows.allSatisfy({$0.completed==nil && $0.day==day && $0.title.hasPrefix("买") &&
+                      $0.title.count>1 && FlowerEvent.normalized($0.title)==$0.title}),
+              Set(pending.filter{$0.day==day}.map(\.title)).isDisjoint(with:rows.map(\.title)) else {return false}
+        return commit(items+rows)
+    }
     func toggle(_ old:GardenTodo, now:Date = Date()) {
         var item = old
         item.completed = old.completed == nil ? now : nil

@@ -6,18 +6,19 @@ if [[ "$(swiftc -version)" == *"Swift version 6.1."* && -d /Library/Developer/Co
     sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX15.5.sdk
 fi
 compiler=(swiftc -sdk "$sdk" -module-cache-path "$PWD/cache" -target arm64-apple-macosx13.0 -swift-version 5)
-butler=(ButlerVoice.swift ButlerShortcut.swift ButlerTime.swift NailvButler.swift ButlerView.swift FlowerAI.swift FlowerMemory.swift FlowerPersona.swift FlowerAIView.swift FlowerPlanner.swift FlowerPlanningView.swift FlowerMemoryView.swift)
+dialogue=(ButlerLanguage.swift ButlerLife.swift WeatherQuestion.swift WeatherLocation.swift FlowerWeather.swift ButlerTime.swift ButlerFollowUp.swift NailvButler.swift FlowerAI.swift FlowerMemory.swift FlowerPersona.swift FlowerRecall.swift FlowerPlanner.swift)
+butler=(ButlerVoice.swift ButlerShortcut.swift "${dialogue[@]}" ButlerView.swift FlowerWeatherView.swift FlowerAIView.swift FlowerPlanningView.swift FlowerMemoryView.swift)
 src=(Schedule.swift Board.swift Drawing.swift TaskStore.swift ClaudeStore.swift SessionWindows.swift DesktopStatus.swift ChatAccess.swift AccessGuide.swift Launcher.swift ReleaseCheck.swift Settings.swift SettingsView.swift GardenSettingsView.swift WelcomeTour.swift GardenBriefView.swift FlowerEditing.swift FlowerCalendar.swift FlowerRepeat.swift GardenTodos.swift GardenDesk.swift GardenArchive.swift FlowerCalendarView.swift LiveSchedule.swift)
 wechat=(WeixinAPI.swift WeixinPanel.swift WeixinAssistant.swift WeixinButler.swift WeixinBot.swift)
 case "$1" in
     test)
-        "${compiler[@]}" -parse-as-library Schedule.swift FlowerCalendar.swift FlowerRepeat.swift GardenTodos.swift GardenDesk.swift GardenArchive.swift LiveSchedule.swift ButlerTime.swift NailvButler.swift FlowerAI.swift FlowerMemory.swift FlowerPersona.swift FlowerPlanner.swift ButlerTests/*.swift -o butlertest
+        "${compiler[@]}" -parse-as-library Schedule.swift FlowerCalendar.swift FlowerRepeat.swift GardenTodos.swift GardenDesk.swift GardenArchive.swift LiveSchedule.swift "${dialogue[@]}" ButlerTests/*.swift -o butlertest
         ./butlertest
         "${compiler[@]}" TaskStore.swift ClaudeStore.swift SessionWindows.swift StoreTests/main.swift -o teststore
         ./teststore
         "${compiler[@]}" "${src[@]}" Tests/main.swift -o visualcheck
         ./visualcheck
-        "${compiler[@]}" -parse-as-library Schedule.swift Drawing.swift FlowerCalendar.swift FlowerRepeat.swift GardenTodos.swift GardenDesk.swift GardenArchive.swift LiveSchedule.swift ButlerTime.swift NailvButler.swift FlowerAI.swift FlowerMemory.swift FlowerPersona.swift FlowerPlanner.swift "${wechat[@]}" WeixinTests/*.swift -o weixintest
+        "${compiler[@]}" -parse-as-library Schedule.swift Drawing.swift FlowerCalendar.swift FlowerRepeat.swift GardenTodos.swift GardenDesk.swift GardenArchive.swift LiveSchedule.swift "${dialogue[@]}" "${wechat[@]}" ButlerTests/WeatherFixture.swift WeixinTests/*.swift -o weixintest
         ./weixintest
         "${compiler[@]}" -parse-as-library -whole-module-optimization TaskStore.swift Schedule.swift ReleaseCheck.swift Settings.swift SettingsView.swift GardenSettingsView.swift WelcomeTour.swift GardenBriefView.swift FlowerEditing.swift FlowerCalendar.swift FlowerRepeat.swift GardenTodos.swift GardenDesk.swift GardenArchive.swift FlowerCalendarView.swift LiveSchedule.swift "${butler[@]}" SettingsTests/*.swift -o settingstest
         ./settingstest

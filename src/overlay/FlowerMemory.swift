@@ -174,7 +174,7 @@ struct FlowerMemory {
 
     // Small, deterministic local retrieval. Only topical matches and
     // standing address/style preferences travel with a normal AI question.
-    func relevant(to input:String)->[String] {
+    func relevant(to input:String,previous:[FlowerTurn]=[],aboutCharacter:Bool=false)->[String] {
         guard enabled,!facts.isEmpty else {return []}
         func grams(_ text:String)->Set<String> {
             let a=Array(text.lowercased().filter{$0.isLetter || $0.isNumber})
@@ -183,17 +183,30 @@ struct FlowerMemory {
         }
         let topics=[
             ["吃","饭","菜","香菜","食","餐","口味","外卖","忌口","甜品","辣","早餐","火锅","过敏"],
-            ["奶茶","咖啡","喝","饮料","牛奶","冰块","甜度","少糖","无糖","果汁","茶饮"],
+            ["奶茶","咖啡","喝","饮料","牛奶","冰块","甜度","少糖","无糖","分糖","去冰","果汁","茶饮","乌龙"],
             ["运动","锻炼","健身","跑步","瑜伽","骑车","游泳"],
             ["游戏","玩什么","上分","排位","开黑","打本"],
+            ["喜欢什么花","喜欢哪种花","喜欢的花","花束","鲜花","百合","绣球","玫瑰","向日葵","兰花","郁金香","桔梗"],
             ["作息","起床","睡","早安","晚安","熬夜"],
             ["音乐","听歌","唱歌","歌单"],["读书","看书","小说","书单"],
             ["猫","宠物","狗","小动物"],["工作","上班","下班","通勤","办公室"]]
         let q=input.lowercased(),terms=grams(q)
-        let matched=topics.filter{$0.contains(where:q.contains)}
+        var matched=topics.filter{$0.contains(where:q.contains)}
+        // Elliptical questions such as "那我的呢？" have no topic of
+        // their own. Inherit only the previous user's topic, never an
+        // assistant suggestion or a pasted document.
+        if matched.isEmpty,q.count<=36,FlowerPersona.Cue(input).continuation {
+            for turn in previous.reversed().filter(\.fromMe).prefix(3) {
+                let before=turn.text
+                guard before.count<=160,!before.hasPrefix("参考 LAPLACE 的"),!FlowerMemory.sensitive(before) else {break}
+                matched=topics.filter{$0.contains(where:before.contains)}
+                if !matched.isEmpty || !FlowerPersona.Cue(before).continuation {break}
+            }
+        }
         let picks=facts.compactMap{ item -> (Int,Fact)? in
             let note=item.text.lowercased()
             let style=note.range(of:"^我叫|称呼|叫我|昵称|名字是|说话|语气|回复|回答|请用|和我聊|用中文|用英文",options:.regularExpression) != nil
+            if aboutCharacter && !style && q.range(of:"我俩|咱俩|我和你|你和我|我呢|我喜欢|我的口味|跟我一样",options:.regularExpression)==nil {return nil}
             let score=terms.intersection(grams(note)).count*4 + (style ? 2:0) +
                 (matched.contains{$0.contains(where:note.contains)} ? 3:0)
             return score>0 ? (score,item):nil

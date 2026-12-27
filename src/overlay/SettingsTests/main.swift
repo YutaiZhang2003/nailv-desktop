@@ -29,6 +29,11 @@ import SwiftUI
         let installed = FlowerVersion("2.0.0")!
         let previous = FlowerVersion("v1.7.4")!
         assert(installed == FlowerVersion("v2.0.0"))
+        let current = FlowerVersion("v2.0.17")!
+        assert(current > installed && current > FlowerVersion("2.0.9")!)
+        assert(current < FlowerVersion("2.1.0")!)
+        assert(!schedule.enabled && !prefs.bool(forKey:"flowerChat.publicRecall.v1"))
+        assert(prefs.object(forKey:"flowerChat.enabled.v1") == nil)
         assert(installed > previous && installed > FlowerVersion("1.99.99")!)
         assert(previous > FlowerVersion("v1.7.3")!)
         assert(previous < FlowerVersion("1.10.0")!)
@@ -111,6 +116,11 @@ import SwiftUI
         assert(!voice.active && voice.draft == nil)
         assert(ButlerVoice.merged(seed:"待办 ",words:" 取快递 ")=="待办 取快递")
         assert(ButlerVoice.merged(seed:"",words:"确认")=="确认")
+        let readings=ButlerVoice.choices(seed:"明早",best:"八点半取花。",hypotheses:["八点半取花","八点半，取花","九点半取花","八点半取货","九点取花","十点取花"])
+        assert(readings==["明早 八点半取花。","明早 九点半取花","明早 八点半取货","明早 九点取花"])
+        assert(ButlerVoice.choices(seed:"",best:"你好",hypotheses:[])==["你好"])
+        assert(ButlerVoice.hints(.editing).contains("往后挪") && ButlerVoice.hints(.weather).contains("淋雨"))
+        print("PASS local speech vocabulary and alternate readings, preserve draft, time and top choice")
         print("PASS idle microphone and transcript handoff")
         let todos=GardenTodos(prefs:prefs)
         let chat=NailvButler(diary:book,todos:todos,schedule:schedule)
@@ -145,6 +155,8 @@ import SwiftUI
         try await capture(ai,size:small,file:"butler-mode-small",dark:true)
         try await capture(FlowerTonePicker(selected:.nailv) { _ in },size:.zero,file:"tone-light")
         try await capture(FlowerTonePicker(selected:.simple) { _ in },size:.zero,file:"tone-dark",dark:true)
+        try await capture(FlowerLookupView(chat:offlineChat){_ in},size:NSSize(width:405,height:495),file:"library")
+        try await capture(FlowerLookupView(chat:offlineChat){_ in},size:NSSize(width:405,height:495),file:"library-dark",dark:true)
         try await capture(FlowerModelSettings(chat:FlowerChat(prefs:prefs)),size:.zero,file:"model-settings")
         try await capture(ButlerView(model:chat,todos:todos,avatar:avatar,openCalendar:{},cloud:offlineChat,listMode:true),size:normal,file:"butler-empty")
         chat.send(DayPreset.finishWork.tomorrow)

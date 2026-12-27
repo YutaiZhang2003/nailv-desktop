@@ -4,7 +4,7 @@
 #import <Metal/Metal.h>
 #import <MetalKit/MetalKit.h>
 #import <ImageIO/ImageIO.h>
-#include "Stage.hpp"
+#include "Shoulder.hpp"
 namespace tea {
 const char* shader=R"METAL(
 #include <metal_stdlib>
@@ -49,11 +49,17 @@ struct Renderer {
   pipeline=[dev newRenderPipelineStateWithDescriptor:cfg error:&error];
   if(!pipeline){NSLog(@"%@",error);require(false,"Metal render pipeline unavailable");}
   require(rig.shapes.size()==Stage::split[Stage::Front],"Incompatible scene rig");
+  shoulder::bind(rig);
   const int *offset=rig.col(45,rig.shapes.size());
   eyewearFirst=offset[22];eyewearEnd=offset[24];
   for(int k=0;k<Stage::Front;k++)starts[k]=offset[Stage::split[k]];
   starts[Stage::Front]=int(rig.triangles.size());
-  atlas=load([folder stringByAppendingPathComponent:@"textures/texture_00.png"],true);
+  // A source build uses the new material next to Stage.png. Packaged
+  // builds store it in the model's regular texture slot.
+  NSString *material=[folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Costume.png"];
+  if(![NSFileManager.defaultManager fileExistsAtPath:material])
+    material=[folder stringByAppendingPathComponent:@"textures/texture_00.png"];
+  atlas=load(material,true);
   scenery=load([folder.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"Stage.png"],false);
   indices=[dev newBufferWithBytes:rig.triangles.data() length:sizeof(uint16_t)*rig.triangles.size() options:MTLResourceStorageModeShared];
  }
@@ -62,14 +68,15 @@ struct Renderer {
   require(src,"Missing atlas");
   CGImageRef im=CGImageSourceCreateImageAtIndex(src,0,nullptr);CFRelease(src);require(im,"PNG could not be loaded");
   size_t w=CGImageGetWidth(im),h=CGImageGetHeight(im);
-  require(character?(w==2048&&h==2048):(w==stageWidth&&h==stageHeight));
+  require(character?(w==shoulder::width&&h==shoulder::height):(w==stageWidth&&h==stageHeight));
   vector<uint8_t> pixels(w*h*4);
   auto cs=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
   auto ctx=CGBitmapContextCreate(pixels.data(),w,h,8,4*w,cs,(uint32_t)kCGImageAlphaPremultipliedLast|(uint32_t)kCGBitmapByteOrder32Big);
   CGContextSetBlendMode(ctx,kCGBlendModeCopy);
   CGContextDrawImage(ctx,CGRectMake(0,0,w,h),im);
   CGImageRelease(im);CGContextRelease(ctx);CGColorSpaceRelease(cs);
-  if(character){silhouette.resize(w*h);for(size_t i=0;i<w*h;++i)silhouette[i]=pixels[4*i+3];}
+  if(character){
+    silhouette.resize(w*h);for(size_t i=0;i<w*h;++i)silhouette[i]=pixels[4*i+3];}
   auto desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
   desc.storageMode=MTLStorageModeShared;desc.usage=MTLTextureUsageShaderRead;
   auto texture=[device newTextureWithDescriptor:desc];
@@ -84,13 +91,13 @@ struct Renderer {
   const auto &t=rig.triangles;
   for(size_t i=0;i<t.size();i+=3){
     const auto &a=rig.stream[t[i]],&b=rig.stream[t[i+1]],&c=rig.stream[t[i+2]];
-    if(a.alpha<.12f||x<std::min({a.x,b.x,c.x})||x>std::max({a.x,b.x,c.x})||y<std::min({a.y,b.y,c.y})||y>std::max({a.y,b.y,c.y}))continue;
+    if(x<std::min({a.x,b.x,c.x})||x>std::max({a.x,b.x,c.x})||y<std::min({a.y,b.y,c.y})||y>std::max({a.y,b.y,c.y}))continue;
     float det=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
     if(std::abs(det)<1e-10f)continue;
     float u=((x-a.x)*(c.y-a.y)-(y-a.y)*(c.x-a.x))/det,v=((y-a.y)*(b.x-a.x)-(x-a.x)*(b.y-a.y))/det;
     float w=1-u-v;if(u<0||v<0||w<0)continue;
-    int sx=std::clamp(int((a.u*w+b.u*u+c.u*v)*2048),0,2047),sy=std::clamp(int((a.v*w+b.v*u+c.v*v)*2048),0,2047);
-    if(silhouette[sy*2048+sx]>55)return true;
+    int sx=std::clamp(int((a.u*w+b.u*u+c.u*v)*shoulder::width),0,shoulder::width-1),sy=std::clamp(int((a.v*w+b.v*u+c.v*v)*shoulder::height),0,shoulder::height-1);
+    if((a.alpha*w+b.alpha*u+c.alpha*v)*silhouette[sy*shoulder::width+sx]>55)return true;
   }
   return false;
  }
@@ -101,6 +108,7 @@ struct Renderer {
  }
  // The guide exporter poses the same mesh with a different hand cue.
  id<MTLCommandBuffer> renderPrepared(id<MTLTexture> target,id<CAMetalDrawable> drawable,bool paper,const SceneFrame& scene){
+  shoulder::pose(rig,scene);
   const auto &v=rig.stream;
   auto vb=[device newBufferWithBytes:v.data() length:sizeof(Vertex)*v.size() options:MTLResourceStorageModeShared];
   auto pass=[MTLRenderPassDescriptor renderPassDescriptor];auto c=pass.colorAttachments[0];

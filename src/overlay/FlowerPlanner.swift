@@ -106,7 +106,7 @@ struct FlowerPlanner {
     let diary:FlowerCalendar
     let schedule:ReminderSchedule
 
-    private func occupied(_ day:Date,excluding id:UUID?,cal:Calendar) -> [(Date,Date,String)] {
+    func occupied(_ day:Date,excluding id:UUID?,cal:Calendar) -> [(Date,Date,String)] {
         var rows=[(Date,Date,String)]()
         for offset in -2...0 {
             let date=cal.date(byAdding:.day,value:offset,to:day)!

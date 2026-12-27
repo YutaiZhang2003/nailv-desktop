@@ -44,7 +44,7 @@ import Combine
     private func validate(_ archive:BundleData)throws->[String:Any] {
         guard archive.version==1, Set(archive.events.map(\.id)).count==archive.events.count,
               Set(archive.tasks.map(\.id)).count==archive.tasks.count,
-              archive.events.allSatisfy({ !$0.isLive && !$0.title.isEmpty && $0.validDuration && FlowerEvent.choices.contains($0.lead)
+              archive.events.allSatisfy({ !$0.isLive && !$0.title.isEmpty && $0.validDuration && $0.validLead
                 && ($0.recurrence?.valid ?? true) && $0.start.timeIntervalSinceReferenceDate.isFinite }),
               archive.tasks.allSatisfy({!$0.title.isEmpty && $0.day.date() != nil}) else {throw Failure.invalid}
         let record=try PropertyListSerialization.propertyList(from:archive.schedule,format:nil)

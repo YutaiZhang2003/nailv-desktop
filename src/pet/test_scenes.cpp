@@ -176,7 +176,11 @@ static void props(const Rig& rig,const Stage& stage,const SceneFrame& s,Pt face)
  if(paired(s.id)&&s.id!=Scene::Polish){
    for(int i:{0,1}){
      const Pt arm=point(37+i,126)-point(3+i,126);
-     assert(dist(arm)<245*s.zoom && arm.y>98*s.zoom);
+     if(everyday(s.id)){
+       // Brushing hair, supporting the cheek and holding the phone all
+       // keep the elbow below the shoulder throughout the reach.
+       assert(arm.y>0 && dist(arm)<219 && dist(point(56+i,17)-point(37+i,126))<174);
+     }else assert(dist(arm)<245*s.zoom && arm.y>98*s.zoom);
      assert(dist(point(37+i,126)-point(3+i,27))<26*s.zoom);
    }
  }
@@ -424,8 +428,114 @@ static void checkCheer(Rig& rig,Stage& stage,const Pose& base,int fps){
    assert(samples>0);
  }
 }
+static void checkDaily(Rig& rig,Stage& stage,const Pose& base,int fps){
+ const double dt=1./fps;
+ auto at=[&](int m,int k){return Stage::anchor(rig,m,k);};
+ auto len=[](Pt v){return std::hypot(v.x,v.y);};
+ for(Scene id:{Scene::Hair,Scene::Rest,Scene::Scroll}){
+   for(double stop:{.49,.83,1.16,2.28,3.1,10.}){
+     ScenePlayer player;player.begin(id);
+     Pt last[2]{},axis[2]{},lastTip[2]{};
+     bool cut=false;
+     int n=0;
+     while(player.active()){
+       if(!cut&&player.frame.t>=stop){player.cancel();cut=true;}
+       const Pose p=player.tick(dt,base);
+       const auto& s=player.frame;
+       if(!s.visible()){assert(p==base);break;}
+       rig.evaluate(p,true);
+       const Pt resting=at(57,17);
+       const Pt leftShoulder=at(2,5*23+7),rightShoulder=at(2,5*23+15);
+       const Pt belt=at(2,16*23+11);
+       stage.prepare(rig,s,p);
+       if(s.contact>.99){
+         assert(len(belt-at(2,16*23+11))<.1);
+         if(oneHand(id)){
+           assert(leftShoulder.y-at(2,5*23+7).y>6.);
+           assert(leftShoulder.y-at(2,5*23+7).y>rightShoulder.y-at(2,5*23+15).y);
+         }
+       }
+       assert(!player.tour && !s.desk);
+       if(oneHand(id)){
+         assert(p[FoldL]==0 && len(at(57,17)-resting)<.01);
+         for(int i:{42,49})assert(!rig.stream[rig.shapes[i].firstVertex].alpha);
+       }
+       for(int i:{0,1}){
+         if(oneHand(id)&&i)continue;
+         const Pt wrist=at(56+i,17),elbow=at(37+i,126);
+         const Pt dir=at(56+i,10)-at(56+i,24);
+         assert(len(elbow-at(3+i,27))<26 && len(wrist-elbow)<174 && len(elbow-at(3+i,126))<219);
+         if(n){
+           assert(len(wrist-last[i])<17.5*60*dt);
+           const Pt d=dir.turn(-atan2(axis[i].y,axis[i].x));
+           assert(std::abs(atan2(d.y,d.x))<.15*60*dt);
+         }
+         last[i]=wrist;axis[i]=dir;
+         if(id!=Scene::Scroll&&p[i?FoldL:FoldR]>17){
+           Pt origin,tip;
+           const Tile tile=id==Scene::Hair?Tile::Sweep:Tile::Cheek;
+           const Pt finger=id==Scene::Hair?Pt{9,-74}:Pt{-5,-70};
+           assert(locate(stage,Stage::Held,tile,origin,{0,0},i));
+           assert(locate(stage,Stage::Held,tile,tip,finger,i));
+           assert(len(origin-wrist)<.05 && len(tip-wrist)>59 && len(tip-wrist)<79);
+           if(lastTip[i].y)assert(len(lastTip[i]-tip)<24.*60*dt);
+           lastTip[i]=tip;
+         }
+         if(s.contact>.999&&id==Scene::Scroll){
+           Pt phone,grasp;
+           assert(locate(stage,Stage::Held,Tile::Phone,phone));
+           assert(locate(stage,Stage::Held,Tile::PhoneHold,grasp,{},i));
+           assert(len(grasp-at(48+i,62))<.08 && len(grasp-phone)<82);
+           Pt thumb,knuckle;
+           assert(locate(stage,Stage::Held,Tile::ScrollThumb,thumb,{},i));
+           assert(locate(stage,Stage::Held,Tile::PhoneHold,knuckle,{-10,-6},i));
+           assert(len(thumb-knuckle)<5);
+         }
+       }
+       const auto& held=stage.fx[Stage::Held];
+       for(auto& v:held)assert(screen(v).x>0&&screen(v).x<880);
+       for(size_t j=0;j<held.size();j+=3){
+         // The finger bends must preserve winding within each skin.
+         const auto& a=held[j];const auto& b=held[j+1];const auto& c=held[j+2];
+         const double area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+         assert(std::abs(area)>1e-9);
+         if(id!=Scene::Scroll){
+           // The first mesh may reach across the vertical centreline.
+           const bool mirrored=!oneHand(id)&&j>=held.size()/2;
+           assert((mirrored?-area:area)>0);
+         }else{
+           const auto& hand=cuts[int(Tile::PhoneHold)];
+           if(a.u>=hand.u-1e-6 && a.u<=hand.u+hand.du+1e-6 &&
+              a.v>=hand.v-1e-6 && a.v<=hand.v+hand.dv+1e-6)
+             assert((a.x<0?area:-area)>0);
+         }
+       }
+       // No message bubble or text from the separate phone scene.
+       assert(stage.fx[Stage::Front].empty());
+       n++;
+     }
+     assert(n>fps && n<=durations[int(id)]*fps+1);
+   }
+ }
+}
 int main(){
+ static_assert(int(Scene::None)-int(Scene::Hair)==3);
  static_assert(sceneCount==9&&int(Scene::Football)==int(Scene::Ring)+1&&int(Scene::Book)==int(Scene::Football)+1);
+ for(bool reduced:{false,true}){
+   ActionPlayer player;
+   Scene last=Scene::None;
+   std::array<int,int(Scene::None)+1> count{};
+   for(int i=0;i<600;i++){
+     player.play(i%2?Action::Ponder:Action::AdjustGlasses);
+     auto pick=daily::alternate(player,last,reduced);
+     assert(pick>=Scene::Polish);
+     if(everyday(pick))assert(!reduced && pick!=last);
+     count[int(pick)]++;
+     if(pick!=Scene::None)last=pick;
+   }
+   for(int i=int(Scene::Polish);i<=int(Scene::None);i++)
+     assert((count[i]>0)==(!reduced||!everyday(Scene(i))));
+ }
  static_assert(tourSeconds>70.999&&tourSeconds<71.001);
  Stage stage;
  Rig rig("Nailv/Nailv.moc3");
@@ -453,6 +563,7 @@ int main(){
    }
   }
   checkCheer(rig,stage,base,fps);
+  checkDaily(rig,stage,base,fps);
   verifyContacts(rig,stage,base,fps);
   ScenePlayer tour;
   tour.begin(Scene::Rain,true);
@@ -553,5 +664,5 @@ int main(){
   assert(worst<17&&jolt<4);
   for(auto n:wrong)assert(!n);
  }
- std::cout<<"PASS scenes and prop gestures at 30/60/120 Hz, "<<total<<" poses, "<<cancels<<" cancellations, elbow angles, wish on liftoff, umbrella grip and arm length, mouse contact and release, inward fists and layer order\n";
+ std::cout<<"PASS scenes, prop gestures and 3 new daily gestures at 30/60/120 Hz, "<<total<<" poses, "<<cancels<<" cancellations, elbow angles, wish on liftoff, umbrella grip and arm length, mouse contact and release, inward fists and layer order\n";
 }

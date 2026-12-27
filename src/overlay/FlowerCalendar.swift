@@ -28,13 +28,38 @@ struct DayPreset: Identifiable {
     }
 }
 
+// A departure is a reminder on one appointment, never a second calendar entry.
+struct FlowerTrip:Equatable,Codable {
+    var travel:Int
+    var extra:Int
+    var valid:Bool {(1...1440).contains(travel) && (0...1440).contains(extra) && travel+extra<=1440}
+    var total:Int {valid ? travel+extra:0}
+    var note:String {"路程 "+FlowerEvent.length(travel)+(extra>0 ? " · 余量 "+FlowerEvent.length(extra):"")}
+}
+
 // The desktop and the paired WeChat session share one local calendar.
 // One-off events and imported broadcasts never enter the fixed daily schedule.
 struct FlowerEvent: Identifiable, Equatable, Codable {
     let id: UUID
     var title: String
     var start: Date
-    var lead: Int
+    // Keep "lead" a compatible preset for older clients. An older version can
+    // still read the whole calendar and fall back to an on-time alert.
+    private var presetLead: Int
+    var trip:FlowerTrip?
+    private enum CodingKeys:String,CodingKey {
+        case id,title,start,presetLead="lead",trip,durationMinutes,laplace,acknowledged,snooze,waved,weixinFire,recurrence,records
+    }
+    var lead:Int {
+        get {trip?.total ?? presetLead}
+        set {if trip?.total != newValue {trip=nil;presetLead=newValue}}
+    }
+    var validLead:Bool {Self.choices.contains(presetLead) && (trip?.valid ?? true) && (trip==nil || !isLive && recurrence==nil)}
+    var leadChoices:[Int] { Self.choices.contains(lead) ? Self.choices:[lead]+Self.choices }
+    mutating func departure(_ value:FlowerTrip) {
+        presetLead=Self.choices.contains(value.total) ? value.total:0
+        trip=value
+    }
     // Nil preserves the original on-disk representation. A missing duration
     // reserves one hour for a personal appointment, never for a broadcast.
     var durationMinutes: Int?
@@ -100,7 +125,7 @@ struct FlowerEvent: Identifiable, Equatable, Codable {
         self.id = id
         self.title = title
         self.start = start
-        self.lead = lead
+        self.presetLead = lead
     }
     static func normalized(_ name:String) -> String {
         String(name.split(whereSeparator:\.isWhitespace).joined(separator:" ").prefix(60))
@@ -192,7 +217,7 @@ final class FlowerCalendar: ObservableObject {
         if prefs.object(forKey:Self.key) != nil {
             guard let data = prefs.data(forKey:Self.key),let saved = try? JSONDecoder().decode([FlowerEvent].self,from:data),
                   Set(saved.map(\.id)).count == saved.count,
-                  saved.allSatisfy({$0.validDuration && FlowerEvent.choices.contains($0.lead) && !$0.title.isEmpty && ($0.recurrence == nil || (!$0.isLive && $0.recurrence?.valid == true))}) else {
+                  saved.allSatisfy({$0.validDuration && $0.validLead && !$0.title.isEmpty && ($0.recurrence == nil || (!$0.isLive && $0.recurrence?.valid == true))}) else {
                 readError = true
                 return
             }
@@ -290,7 +315,7 @@ final class FlowerCalendar: ObservableObject {
         if let original, (draft.id != original.id || !isCurrent(original)) { return false }
         var item = draft
         item.title = FlowerEvent.normalized(item.title)
-        guard !item.title.isEmpty, item.validDuration, FlowerEvent.choices.contains(item.lead),
+        guard !item.title.isEmpty, item.validDuration, item.validLead,
               let minute = Self.calendar.dateInterval(of:.minute,for:item.start)?.start else { return false }
         item.start = minute
         var list = events
@@ -309,6 +334,7 @@ final class FlowerCalendar: ObservableObject {
             // Editing a title must not reset a snooze or revive a dismissed card.
             list[i].title = item.title
             list[i].durationMinutes = item.durationMinutes
+            if let trip=item.trip {list[i].departure(trip)} else {list[i].trip=nil;list[i].lead=item.lead}
         } else {
             // Past events are records, not acknowledged reminders.
             if item.recurrence == nil && minute.addingTimeInterval(60) <= now { item.lead = -1 }

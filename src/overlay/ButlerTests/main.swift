@@ -40,6 +40,11 @@ import Foundation
         }
         precondition(todos.items.isEmpty && book.events.isEmpty && !schedule.enabled)
         try await ConversationTests.run()
+        try await RecallTests.run()
+        try FollowUpTests.run()
+        try await WeatherTests.run()
+        try await LanguageTests.run()
+        try await LifeTests.run()
         try MemoryTests.run()
         try GardenTests.run()
         try PlanningTests.run()

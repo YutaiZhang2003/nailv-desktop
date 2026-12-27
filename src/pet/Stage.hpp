@@ -28,7 +28,7 @@ struct Stage {
  // Subdivide a prop in its own coordinates. Hinged covers, curved
  // paper, the flexible hoop and the ribbons all keep their printed UVs.
  template<class Map> void surface(Layer layer,Tile tile,int nx,int ny,double opacity,Map position){
-   if(tile!=Tile::CheerBack&&tile!=Tile::RainGrip)opacity*=alpha;
+   if(tile!=Tile::CheerBack&&tile!=Tile::RainGrip&&tile<Tile::Sweep)opacity*=alpha;
    if(opacity<.002)return;
    const auto &c=cuts[int(tile)];
    auto vertex=[&](int x,int y){
@@ -100,14 +100,18 @@ struct Stage {
    const double z=s.zoom,q=s.contact,sign=side?1.:-1.;
    const Pt shoulder=at(3+side,126),seam=at(3+side,27),elbow=at(37+side,126);
    const bool umbrella=s.id==Scene::Rain;
+   const bool scroll=s.id==Scene::Scroll;
+   const double seat=scroll?ease(.04,.68,q):0.;
+   const Pt socketAt=scroll?lerp(shoulder,socket(rig,side),seat):shoulder;
    const int hand=umbrella?50:48+side,thumb=umbrella?43:41+side;
    // Settle the fingers over the object before lifting its weight.
-   const bool carrying=s.id==Scene::Ring||s.id==Scene::Book||s.id==Scene::Reply;
+   const bool carrying=s.id==Scene::Ring||s.id==Scene::Book||s.id==Scene::Reply||s.id==Scene::Scroll;
    const double reach=carrying?blend(q,1.,ease(.09,.72,q)):q;
    const Pt wrist=at(56+side,17),palm=at(hand,62);
    Pt grasp=lerp(palm,target,reach);
    double twist=q*turn;
    Pt cuff=grasp+(wrist-palm).turn(twist);
+   if(scroll)cuff=lerp(cuff,grasp+Pt{sign*16,53}.turn(turn-sign*.51),ease(.16,.78,q));
    const Pt fore=elbow-wrist;
    Pt joint;
    double roll;
@@ -136,7 +140,7 @@ struct Stage {
      grasp=cuff+Pt{0,-blend(length(palm-wrist),length(held-target),q)}.turn(knuckles);
    }else{
      const double low=ease(-20,182,(cuff.y-shoulder.y)/z);
-     const Pt goal=shoulder+Pt{sign*(33+31*low),150+52*low}*z;
+     const Pt goal=socketAt+Pt{sign*(33+31*low),150+52*low}*z;
      const double mix=ease(0.,.75,q);
      Pt aim=lerp(elbow,goal,mix)-cuff;
      // As the forearm points at the viewer, the elbow must go round the
@@ -166,9 +170,13 @@ struct Stage {
      auto& m=rig.shapes[id];
      for(int k=0;k<m.n;k++){
        auto &v=rig.stream[m.firstVertex+k];const Pt pt=screen(v);
-       if(id==3+side)place(v,shoulder+map(pt-shoulder,seam-shoulder,join-shoulder));
-       else if(id==37+side||id==39+side)place(v,cuff+map(pt-wrist,fore,aim.turn(-roll)).turn(roll));
-       else if(id==56+side)place(v,cuff+(pt-wrist).turn(.76*roll+.24*twist));
+       if(id==3+side)place(v,socketAt+map(pt-shoulder,seam-shoulder,join-socketAt));
+       else if(id==37+side||id==39+side){
+         Pt d=pt-wrist;
+         if(scroll)d=d-(d-fore*((d.x*fore.x+d.y*fore.y)/(fore.x*fore.x+fore.y*fore.y)))*(.13*seat);
+         place(v,cuff+map(d,fore,aim.turn(-roll)).turn(roll));
+       }
+       else if(id==56+side)place(v,cuff+(pt-wrist).turn(.76*roll+.24*twist)*(1.-.14*seat));
        else place(v,grasp+(pt-palm).turn(twist));
      }
    }
@@ -605,7 +613,7 @@ struct Stage {
  // The wrist is the origin of the knit cuff. Use its longitudinal
  // axis even while braking or changing pose. In this view the thumbs
  // sit *behind* the four knuckles, on the outside of the silhouette.
- void cheerHand(Rig& rig,const SceneFrame& s,int side,double fold){
+ void raisedHand(Rig& rig,const SceneFrame& s,int side,double fold){
    // Keep the resting fingers and the narrow, edge-on view. From the
    // first glimpse of the back of the hand, use this one articulated
    // surface. The cup grip must never appear between these two views.
@@ -631,6 +639,10 @@ struct Stage {
    for(int j=0;j<narrow.n;j++)rig.stream[narrow.firstVertex+j].alpha*=1.-cover;
    const Pt tip=(lerp(anchor(rig,edge,14),anchor(rig,edge,23),17./23.)-wrist).turn(-cuff);
    const double face=ease(.137,.302,fold);
+   if(everyday(s.id)){
+     dailyHand(s,side,wrist,cuff,tip,opacity,face);
+     return;
+   }
    const double settle=ease(.045,.93,s.contact);
    const double flex=mirror*(.035+.102*lift-.107*support*settle-.098*(1.-settle));
    const double angle=cuff+blend(atan2(tip.x,-tip.y),flex,ease(.14,.254,fold));
@@ -708,6 +720,180 @@ struct Stage {
    });
  }
 
+ // The blouse, necklace, skin of the exposed shoulder and loose cape
+ // all live on mesh 2. Move the collarbone in material coordinates, then
+ // take each arm socket from that same displaced grid. The belt stays put.
+ void shoulders(Rig& rig,const SceneFrame& s){
+   const double t=s.t,q=s.contact;
+   const double chest=q*(oneHand(s.id)?3:-3);
+   const auto& m=rig.shapes[2];
+   for(int j=0;j<m.n;j++){
+     auto& v=rig.stream[m.firstVertex+j];
+     const double x=108.+652.*(j%23)/22.-440.,y=520.+998.*(j/23)/35.;
+     const double sign=x>0?1.:-1.,outside=std::abs(x);
+     const double f=q+sign*.21*q*(1.-q);
+     const double raise=f*(.52+.48*ease(.09,.89,f));
+     const double upper=ease(995,636,y),outer=ease(47,134,outside);
+     double lift=0,draw=0;
+     if(s.id==Scene::Scroll){
+       lift=raise*(3+2*wave(t,.51));
+       draw=-12*raise;
+     }else if(x<0){
+       lift=raise*(s.id==Scene::Rest?14-9*daily::lean(t):11+13*daily::brush(t));
+       draw=raise*(s.id==Scene::Rest?-10:5);
+     }
+     const double drape=ease(680,848,y)*ease(1250,885,y)*ease(84,193,outside);
+     // The taut fold from the armpit to the loose outer panel fans out
+     // with the upper arm. It relaxes before the heavier fringe follows.
+     const double pull=ease(110,176,outside)*span(y,598,704,768,952)*lift;
+     Pt delta{sign*(outer*upper*draw+drape*lift*.15),-upper*(chest+outer*lift)-drape*lift*.55};
+     // Keep both enamel pins rigid as the lapel slides underneath.
+     const double pins=span(x,-132,-89,-27,-2)*span(y,584,651,757,849);
+     delta=lerp(delta,{.16*draw,-.93*chest-.17*lift},pins);
+     delta.x+=sign*.34*pull;
+     delta.y-=.25*pull;
+     place(v,screen(v)+delta);
+   }
+ }
+ static Pt socket(const Rig& rig,int side){
+   // The seam in the plaid sits lower than the bare shoulder.
+   auto row=[&](int j){return lerp(anchor(rig,2,23*j+(side?15:6)),anchor(rig,2,23*j+(side?16:7)),side?.34:.52);};
+   return lerp(row(5),row(6),side?.38:.95);
+ }
+ // Rotate each pose from the same edge-on fingers that leave the cuff.
+ // Keep the heel seated. The distal parts close independently on contact.
+ void dailyHand(const SceneFrame& s,int side,Pt wrist,double cuff,Pt tip,double opacity,double face){
+   const double t=s.t,q=s.contact,sign=side?1.:-1.;
+   const double close=ease(.38,.96,q);
+   const double stroke=daily::brush(t);
+   const double rest=daily::lean(t);
+   const double twist=s.id==Scene::Hair?.12-.34*stroke:-.045-.17*rest;
+   const double diff=twist-cuff;
+   const double angle=cuff+blend(atan2(tip.x,-tip.y),close*atan2(sin(diff),cos(diff)),face);
+   const double width=blend(.47,1.,face);
+   const Tile tile=s.id==Scene::Hair?Tile::Sweep:Tile::Cheek;
+   surface(Held,tile,22,29,opacity,[&](double x,double y){
+     const double h=-y;
+     const double finger=ease(28,75,h);
+     const double late=ease(40,78,h);
+     if(s.id==Scene::Hair){
+       const double curl=span(t,1.47,2.14,2.54,3.05)*close;
+       const double middle=ease(-6,7,x);
+       x+=finger*(3.-5.4*middle)*(.65+.35*curl);
+       y+=late*(4*curl*middle+3*(1.-close));
+     }else{
+       // Soft compression against the cheek, strongest at the little finger.
+       x+=finger*rest*close*(4.1-.11*x);
+       y+=finger*(.65+.018*x)*(5.4*rest*close+2*beat(t-2.13,.18));
+     }
+     return wrist+Pt{-sign*x*width,y}.turn(angle);
+   });
+ }
+
+ // Fold the arm toward the face. Rotate both cloth panels in their
+ // own bases to keep the plaid facing out.
+ void openArm(Rig& rig,const SceneFrame& s,const Pose& p,int side,Pt goal){
+   const double sign=side?1.:-1.;
+   const double q=s.contact,delay=side?.21:-.21;
+   const double f=q+delay*q*(1.-q);
+   auto at=[&](int mesh,int k){return anchor(rig,mesh+side,k);};
+   const Pt base=at(3,126),seam=at(3,27),elbow=at(37,126),hand=at(56,17);
+   const Pt fore=hand-elbow,down=at(56,24)-at(56,10);
+   const Pt shoulder=lerp(base,socket(rig,side),ease(.025,.69,f));
+   auto length=[](Pt v){return std::hypot(v.x,v.y);};
+   auto angle=[=](Pt v){return atan2(sign*v.x,-v.y);};
+   const Pt joint=goal+Pt{sign*(s.id==Scene::Rest?54.:43.),151.};
+   // Two arcs overlap. The elbow lags the wrist on the way up. The
+   // forearm shortens in projection as it passes towards the viewer.
+   const double u=f-.62*f*(1.-f),v=f+.63*f*(1.-f);
+   const double free=ease(0,.156,f);
+   const double upper=blend(blend(angle(elbow-base),2.85,free),angle(joint-shoulder),u);
+   const double towards=angle(goal-joint)+2*M_PI;
+   const double lower=blend(blend(M_PI-atan2(sign*fore.x,fore.y),2.61,free),towards,f);
+   const double l1=blend(blend(length(elbow-base),137,free),length(joint-shoulder),u);
+   const double l2=blend(blend(length(fore),148,free),length(goal-joint),v)-71.*std::sin(M_PI*f);
+   const Pt pivot=shoulder+Pt{0,-l1}.turn(sign*upper);
+   const Pt wrist=pivot+Pt{0,-l2}.turn(sign*lower);
+   const double roll=sign*lower-atan2(fore.x,-fore.y);
+   const Pt join=pivot+(seam-elbow).turn(roll)*(1.-.57*free);
+   const Pt cuffAxis=down.turn(roll);
+   const double correction=sign*lower-atan2(-cuffAxis.x,cuffAxis.y);
+   const double turn=roll+free*atan2(sin(correction),cos(correction));
+   auto rotate=[](Pt local,Pt from,Pt to,double width){
+     const double scale=(local.x*from.x+local.y*from.y)/std::max(1.,from.x*from.x+from.y*from.y);
+     const double r=atan2(to.y,to.x)-atan2(from.y,from.x);
+     return (local-from*scale).turn(r)*width+to*scale;
+   };
+   for(int mesh:{3+side,37+side,39+side,56+side,52+2*side,53+2*side}){
+     const auto& m=rig.shapes[mesh];
+     for(int j=0;j<m.n;j++){
+       auto& a=rig.stream[m.firstVertex+j];const auto pt=screen(a);
+       const double fit=ease(.1,.65,f);
+       if(mesh==3+side){
+         const double cap=ease(6,11,j/11);
+         place(a,shoulder+rotate(pt-base,seam-base,join-shoulder,1.-(.12+.085*cap)*fit));
+       }else if(mesh==37+side||mesh==39+side){
+         const double along=(mesh==37+side?-24.:78.)+17*(j/11);
+         const double hem=ease(142,12,along);
+         const double edge=std::abs((j%11)-5)*.2;
+         // The knit stays against the wrist as the loose outer edge
+         // falls back. The shade uses the same material coordinates.
+         Pt local=rotate(pt-hand,fore,wrist-pivot,1.-(.13+.09*hem)*fit);
+         local.y+=fit*hem*edge*edge*8.;
+         place(a,wrist+local);
+       }else{
+         const double size=mesh==56+side?1.-.17*fit:1.;
+         place(a,wrist+(pt-hand).turn(turn)*size);
+       }
+     }
+   }
+   raisedHand(rig,s,side,p[side?FoldL:FoldR]*.01);
+ }
+ void routine(Rig& rig,const SceneFrame& s,const Pose& p){
+   const double t=s.t;
+   const Pt bridge=(anchor(rig,22,73)+anchor(rig,22,94))*.5;
+   const auto axis=anchor(rig,22,82)-anchor(rig,22,64);
+   const double lean=atan2(axis.y,axis.x);
+   auto head=[&](Pt v){return bridge+v.turn(lean);};
+   auto shape=[&](int id,auto move){
+     const auto& m=rig.shapes[id];
+     for(int i=0;i<m.n;i++){
+       auto& v=rig.stream[m.firstVertex+i];
+       const Pt local=(screen(v)-bridge).turn(-lean);
+       place(v,head(move(local)));
+     }
+   };
+   if(oneHand(s.id)){
+     // Both cup hands share the tea channel. Keep the far arm's rest mesh.
+     for(int id:{42,49}){
+       const auto& m=rig.shapes[id];
+       for(int i=0;i<m.n;i++)rig.stream[m.firstVertex+i].alpha=0;
+     }
+   }
+   if(s.id==Scene::Hair){
+     const double sweep=daily::brush(t),release=ease(2.64,3.71,t);
+     const double spring=beat(t-3.49,.196)-.48*beat(t-3.84,.21);
+     const double push=s.alpha*(sweep*(1.-release)-.18*spring);
+     // The coloured strand is an independent mesh below the lens.
+     // Keep its roots fixed and let the tip follow the fingers late.
+     auto root=[&](Pt v){
+       const double section=span(v.x,-266,-184,-140,-88)*span(v.y,4,74,161,264);
+       return v+Pt{-21,-6}*(section*push);
+     };
+     shape(5,root);
+     shape(6,[&](Pt v){
+       const double tip=ease(120,331,v.y);
+       const double lag=blend(push,s.alpha*(daily::brush(t-.13)*(1.-ease(2.76,3.8,t))-.24*spring),tip);
+       return root(v)+Pt{-76.,-46.}*(lag*tip);
+     });
+     const Pt wrist=lerp({-130,221},{-169,106},sweep)+Pt{-36*release,19*release};
+     openArm(rig,s,p,0,head(wrist));
+   }else if(s.id==Scene::Rest){
+     const double settle=daily::lean(t);
+     openArm(rig,s,p,0,head({-113+14*settle,138-29*settle}));
+   }
+ }
+
  void encore(Rig& rig,const SceneFrame& s){
    const double t=s.t,z=s.zoom,q=s.contact;
    const Pt bridge=(anchor(rig,22,73)+anchor(rig,22,94))*.5;
@@ -738,7 +924,7 @@ struct Stage {
    const double show=ease(.225,.823,q);
    if(s.id==Scene::Ring)draw(Back,Tile::Mat,{440,1464});
    const double air=s.id==Scene::Football?act::jump(t):0.;
-   draw(Back,Tile::Shadow,{440+s.dx,1496},(.63*z+.11)*(1.-.17*air),0,.7-.26*air);
+   if(s.id!=Scene::Scroll)draw(Back,Tile::Shadow,{440+s.dx,1496},(.63*z+.11)*(1.-.17*air),0,.7-.26*air);
    if(s.id==Scene::Ring){
      const double effort=act::squeeze(t),sit=act::sit(t);
      const double rx=168.-58.*effort,ry=act::longRadius(rx);
@@ -905,6 +1091,46 @@ struct Stage {
             .8+.37*wave(f,.5),f*1.6,span(f,0,.09,.45,1));
      }
 
+   }else if(s.id==Scene::Scroll){
+     const double first=daily::swipe(t,0),second=daily::swipe(t,1);
+     const double smile=span(t,3.26,3.77,4.07,4.61);
+     const double angle=.039*wave(t,.36)+.027*(first-second)-.069*smile;
+     const Pt cell=body(6*wave(t,.28)-13*smile,789+6*wave(t,.5)-8*(first+second)-17*smile+118*(1.-q));
+     constexpr double size=.73;
+     auto phone=[&](Pt v){return cell+v.turn(angle)*size;};
+     const double swing=.139*wave(t-.12,.95)+.21*(daily::swipe(t-.12,0)-daily::swipe(t-.12,1));
+     const Pt loop=phone({48,133});
+     draw(Held,Tile::Strand,loop,size,swing,show);
+     draw(Held,Tile::Gem,loop+Pt{0,88*size}.turn(swing),size,swing+.16*wave(t,1.28),show);
+     for(int i:{0,1}){
+       const double sign=i?1.:-1.,flick=i?second:first;
+       // Only the outer edge of a thumb is visible from behind the phone.
+       const Pt pivot=phone({sign*101,49-7*flick});
+       draw(Held,Tile::ScrollThumb,pivot,.96,
+            angle-sign*(.46-.59*flick),ease(.43,.84,q),-sign);
+     }
+     draw(Held,Tile::Phone,cell,size,angle,show);
+     for(int i:{0,1}){
+       const double sign=i?1.:-1.,flick=i?second:first;
+       const Pt palm=pairGrip(rig,s,phone({sign*90,58-7*flick}),angle+sign*.51,i);
+       const Pt wrist=anchor(rig,56+i,17);
+       const double grip=ease(.38,.77,q);
+       for(int id:{41+i,48+i,52+2*i,53+2*i}){
+         const auto& m=rig.shapes[id];
+         for(int j=0;j<m.n;j++)rig.stream[m.firstVertex+j].alpha*=1.-grip;
+       }
+       // The heel reaches the cuff along its own axis, including while
+       // the palm is still facing down. A vertical squeeze here would
+       // fold the skin onto itself halfway through the turn.
+       const Pt heel{sign*16,53},axis=wrist-palm;
+       const double roll=atan2(axis.y,axis.x)-atan2(heel.y,heel.x);
+       surface(Held,Tile::PhoneHold,15,20,grip,[&](double x,double y){
+         const double pad=ease(4,22,x);
+         const Pt v{-sign*(x-2.6*pad*flick),y+3*pad*flick};
+         const double f=(v.x*heel.x+v.y*heel.y)/(heel.x*heel.x+heel.y*heel.y);
+         return palm+(v-heel*f).turn(roll)+axis*f;
+       });
+     }
    }else if(s.id==Scene::Reply){
      const double wait=s.desk?0:act::stunned(t),buzz=s.desk?span(t,1.27,1.42,1.68,1.88):span(t,2.63,2.74,3.02,3.23);
      const double reread=span(t,4.43,4.92,5.26,5.82);
@@ -980,6 +1206,7 @@ struct Stage {
     place(v,pt);
    }
   }
+  if(everyday(s.id))shoulders(rig,s);
   switch(s.id){
    case Scene::Rain:rain(rig,s);break;
    case Scene::Garden:garden(rig,s);break;
@@ -987,9 +1214,11 @@ struct Stage {
    case Scene::Song:song(rig,s,p);break;
    case Scene::Fireworks:fireworks(rig,s);break;
    case Scene::Polish:polish(rig,s);break;
-   case Scene::Ring:case Scene::Football:case Scene::Book:case Scene::Reply:case Scene::Echo:
+   case Scene::Hair:case Scene::Rest:
+     routine(rig,s,p);break;
+   case Scene::Scroll:case Scene::Ring:case Scene::Football:case Scene::Book:case Scene::Reply:case Scene::Echo:
      encore(rig,s);
-     if(s.id==Scene::Football)for(int i:{0,1})cheerHand(rig,s,i,p[i?FoldL:FoldR]*.01);
+     if(s.id==Scene::Football)for(int i:{0,1})raisedHand(rig,s,i,p[i?FoldL:FoldR]*.01);
      if(s.id==Scene::Echo)for(int i:{0,1})gesture(rig,s,i);
      break;
    default:break;

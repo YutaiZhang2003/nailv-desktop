@@ -70,7 +70,7 @@ struct FlowerPlanningView:View {
         do {
             let item=try planner.confirm(result,slot:chosen,title:title)
             let verb=result.original == nil ? "已添加":"已改期"
-            model.reportPlanning(submitted,result:"\(verb)「\(item.title)」\n\(chosen.dayLabel)  \(item.timeRange) · \(FlowerEvent.label(item.lead))")
+            model.reportPlanning(submitted,result:"\(verb)「\(item.title)」\n\(chosen.dayLabel)  \(item.timeRange) · \(FlowerEvent.label(item.lead))",event:item)
             saved()
             dismiss()
         } catch {showError(error)}

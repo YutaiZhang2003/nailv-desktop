@@ -1028,16 +1028,82 @@ for(const round of [false,true])sprite(round?'Clasp':'Cradle',-55,-66,113,168,()
  if(round)draw('M-39 -16 Q-40 -32 -25 -36 L-9 -40 Q9 -40 6 -29 Q4 -23 -14 -20 Q-11 -4 -22 2',v(-37,5,'#fff1e7','#ffcbb9','#e99880'),edge,3.5)
 })
 
-let x=0,y=0,row=0
-for(let s of [...sprites].sort((a,b)=>b.h*b.density-a.h*a.density)){
- const w=Math.ceil(s.w*s.density),ht=Math.ceil(s.h*s.density)
- if(x+w+24>W){y+=row;row=x=0}
- row=Math.max(row,ht+24)
- if(y+row>H)throw Error('atlas overflow '+s.name+' '+(y+row))
+
+// Daily poses are drawn at their actual size on the character's stage.
+// The heel is embedded in the rib knit. Preserve space between the
+// fingers for bending and for the opposite thumb on the upturned palm.
+const hands=[]
+function hand(name,x,y,w,h,fn){hands.push({name,x,y,w,h,fn,density:2.4})}
+const skinEdge='#522c2b',foldInk='#b4645d'
+function skin(d,shine,creases,detail,nails=[]){
+ fill(d,h(-26,26,'#da8879','#ffcdbb','#ffede1','#fff5ea','#f4ae98'))
+ inside(d,()=>{
+   fill('M-34 12L-34 -73Q-19 -38 -15 -27Q-10 -12 20 -8L33 16Z','#d6786748')
+   fill('M-31 5Q-14 -6 22 -7L32 15H-31Z','#bb5e4f37')
+   if(shine)line(shine,'#fffcf2df',2.6)
+   if(creases)line(creases,foldInk,1.7)
+   if(detail)line(detail,'#e6a391',1.2)
+   for(const [x,y,r] of nails)at(x,y,r,1,()=>{
+     draw('M-2.7 2.8Q-3.6 -4.4 .1 -4Q3.5 -4 2.7 2.4Q.5 4.6 -2.7 2.8Z',v(-4,4,'#fff9ef','#ffd2cb'),'#cf897b',.9)
+     line('M-1.3 -.4Q-1.6 -2 0 -2.2','#fffdf5',1.15)
+   })
+ })
+ line(d,skinEdge,2.9)
+}
+hand('Sweep',-38,-85,76,101,()=>{
+ // Two fingertips pick up the lock. Fold the ring and little finger
+ // independently over the thumb side of the palm.
+ draw('M-9 -8Q-25 -16 -27 -33C-28 -39 -25 -45 -20 -44Q-15 -43 -14 -35L-5 -28Z',h(-28,-7,'#d27f6c','#ffdbc5'),skinEdge,2.4)
+ skin('M-14 11 C-12 -8 -21 -15 -21 -33 Q-20 -41 -17 -51 L-13 -67 Q-11 -75 -6 -74 Q-1 -73 -3 -66 L-6 -46 L4 -74 C7 -81 15 -79 14 -72 L7 -44 Q13 -53 20 -47 Q25 -44 21 -35 C27 -36 30 -31 26 -23 Q24 -17 18 -11 Q13 -6 13 11Z',
+      'M-12 -62L-14 -53M8 -67L3 -52M9 -39L15 -42M18 -29L21 -29M-10 -30L-8 -23',
+      'M-6 -46L-8 -38 M7 -44Q3 -39 3 -32 M21 -35Q15 -35 13 -26',
+      'M-14 -53L-10 -52 M1 -56L6 -55 M9 -39L11 -37 M15 -21L20 -23 M-2 -19L1 -25',
+      [[-8,-68,.19],[9,-72,.29],[15,-42,.78],[22,-30,.75]])
+})
+hand('Cheek',-39,-82,78,98,()=>{
+ // Narrow three-quarter view, fingers curved around the cheek.
+ draw('M-11 -5Q-26 -12 -27 -41Q-25 -50 -16 -46L0 -21Z',h(-28,-6,'#cc796b','#ffe7d6'),skinEdge,2.4)
+ skin('M-15 12 Q-12 -2 -19 -21 L-22 -39 L-25 -58 Q-26 -66 -21 -66 Q-16 -67 -15 -60 L-11 -46 L-10 -68 C-9 -77 -1 -77 0 -69 L1 -46 L7 -62 C11 -69 18 -66 16 -58 L12 -36 L19 -46 C24 -51 30 -46 27 -39 L23 -26 Q21 -16 16 -9 Q12 -4 13 11Z',
+      'M-20 -57L-18 -51 M-6 -63L-5 -48 M10 -57L7 -43 M22 -40L20 -34 M4 -31L1 -23',
+      'M-11 -46L-10 -36 M1 -46L0 -34 M12 -36Q11 -29 9 -25',
+      'M-19 -48L-15 -49 M-7 -51L-2 -51 M7 -47L11 -46M-8 -29L-7 -24 M5 -24L4 -20',
+      [[-20,-60,-.18],[-5,-68,0],[11,-60,.19],[22,-41,.38]])
+})
+hand('ScrollThumb',-19,-52,42,65,()=>{
+ skin('M-11 7Q-15 -8 -11 -20L-4 -39C0 -50 11 -50 12 -40Q12 -35 7 -26L4 -9L10 8Z',
+       'M-6 -22L-2 -32','M-7 -19L-2 -17',null)
+})
+hand('PhoneHold',-44,-42,91,111,()=>{
+ // Rear of the phone faces the viewer. The little finger braces
+ // the bottom corner while the index sits higher on the far edge.
+ skin('M-30 63Q-27 43 -31 23Q-34 6 -29 -5Q-24 -12 -17 -16L9 -31 C17 -35 22 -27 16 -22L-1 -9 L24 -18 C32 -21 36 -13 30 -8L6 3L27 -1 C35 -2 36 7 29 10L7 16L20 17 C28 18 26 27 20 28L3 32 Q-4 35 -3 61Z',
+      'M-24 -4L-12 -13M-5 -2L13 -10M1 10L15 6M2 23L11 22M-22 14L-19 8',
+      'M-1 -9L-15 -1 M6 3L-11 11 M7 16L-8 20',
+      'M-23 -5L-20 -2 M-13 11L-10 14 M-12 23L-8 26M0 -7L2 -5M7 4L8 6',
+      [[12,-26,.99],[26,-13,1.15],[28,5,1.29],[19,23,1.61]])
+})
+
+function paint(s,x,y){
  s.u=x+12;s.v=y+12
  c.save();c.translate(s.u,s.v);c.scale(s.density,s.density);c.translate(-s.x,-s.y)
  c.beginPath();c.rect(s.x,s.y,s.w,s.h);c.clip();c.lineJoin=c.lineCap='round';s.fn();c.restore()
+}
+let x=0,y=0,row=0,gap
+for(let s of [...sprites].sort((a,b)=>b.h*b.density-a.h*a.density)){
+ const w=Math.ceil(s.w*s.density),ht=Math.ceil(s.h*s.density)
+ if(x+w+24>W){if(!y)gap={x,height:row};y+=row;row=x=0}
+ row=Math.max(row,ht+24)
+ if(y+row>H)throw Error('atlas overflow '+s.name+' '+(y+row))
+ paint(s,x,y)
  x+=w+24
+}
+// Use the empty end of the first row. Leave every old UV untouched.
+let a=gap.x,b=0,r=0
+for(const s of hands){
+ const w=Math.ceil(s.w*s.density)+24,ht=Math.ceil(s.h*s.density)+24
+ if(a+w>W){a=gap.x;b+=r;r=0}
+ if(a+w>W||b+ht>gap.height)throw Error('no room for '+s.name)
+ paint(s,a,b);a+=w;r=Math.max(r,ht);sprites.push(s)
 }
 const height=Math.ceil((y+row)/32)*32
 const atlas=createCanvas(W,height);atlas.getContext('2d').drawImage(canvas,0,0)

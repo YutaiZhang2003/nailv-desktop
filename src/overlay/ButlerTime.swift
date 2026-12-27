@@ -102,9 +102,9 @@ struct ButlerTime {
 
     mutating func read(_ text:inout String, now:Date, cal:Calendar) throws {
         let digits = Self.digit
-        if let early = text.takePhrase(#"提前\s*(\#(digits){1,4})\s*(分钟|小时)"#) {
-            let n = (Self.number(early[1]) ?? -1)*(early[2] == "小时" ? 60:1)
-            guard n >= 0 && FlowerEvent.choices.contains(n) else {
+        // Keep the second verb out of the title in "提醒我取花，提前十分钟叫我".
+        if let early = text.takePhrase(#"(?:提前|提早)\s*(\#(digits){1,4}\s+(?:分钟|小时)|\#(ButlerFollowUp.span))\s*(?:(?:提醒(?:一下)?(?:我)?|叫我|通知我)(?:吧|哦)?)?"#) {
+            guard let n=ButlerFollowUp.minutes(early[1].filter{!$0.isWhitespace}),n>=0,FlowerEvent.choices.contains(n) else {
                 throw ButlerQuestion("可以提前 5、10、15、30 分钟，或 1、2、24 小时提醒。")
             }
             lead = n
@@ -155,9 +155,11 @@ struct ButlerTime {
             guard let h = Self.number(match[1]), (0...23).contains(h), (0...59).contains(m) else {
                 throw ButlerQuestion("这个时间不太对，请用 24 小时制再说一次，比如「明天 18:00 提醒我下班」。")
             }
+            // A bare answer to "明天早上有会" inherits the stated part of day.
+            let inherited = hour == nil && period != "24" ? period : ""
             hour = h
             minute = m
-            period = part ?? (match[2].isEmpty ? "" : "24")
+            period = part ?? (match[2].isEmpty ? inherited : "24")
         } else if let part { period = part }
         var check = text
         let secondDate = try Self.date(&check,now:now,cal:cal)
@@ -183,13 +185,18 @@ struct ButlerTime {
         }
         return h
     }
-    func resolve(now:Date, cal:Calendar) throws -> Date {
+    func resolveStart(now:Date, cal:Calendar) throws -> Date {
         let h=try clockHour()
         let d = day ?? GardenDay(now,in:cal)
         let parts = DateComponents(year:d.year,month:d.month,day:d.day,hour:h,minute:minute,second:0)
         guard let result = cal.date(from:parts), cal.date(result,matchesComponents:parts) else {
             throw ButlerQuestion("这一天没有这个本地时间，请换个时间。")
         }
+        return result
+    }
+
+    func resolve(now:Date, cal:Calendar) throws -> Date {
+        let result=try resolveStart(now:now,cal:cal)
         guard result > now else { throw ButlerQuestion("这个时间已经过啦，换个日期或时间吧。") }
         guard result.addingTimeInterval(-60*Double(lead)) > now else {
             throw ButlerQuestion("提前提醒的时间已经过了。可以说「改成准时提醒」。")
