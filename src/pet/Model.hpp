@@ -20,7 +20,9 @@ enum Channel { AngleX,AngleY,AngleZ,Breath,BodyX,LookX,LookY,RightOpen,LeftOpen,
 using Pose=std::array<float,nParam>;
 static const std::array<string,nParam> ids{"ParamAngleX","ParamAngleY","ParamAngleZ","ParamBreath","ParamBodyAngleX","ParamEyeBallX","ParamEyeBallY","ParamEyeROpen","ParamEyeLOpen","ParamMouthOpenY","ParamCheek","ParamHairFront","ParamHairSide","ParamPendant","ParamScarf","ParamLift","ParamFootSpread","ParamKneeR","ParamKneeL","ParamSleeveR","ParamSleeveL","ParamFoldR","ParamFoldL","ParamAdjust","ParamFrameRise","ParamGleam","ParamThink","ParamQuestion","ParamTea","ParamSip","ParamFlower","ParamStemTilt","ParamWave","ParamWaveArc","ParamPuff","ParamFume","ParamDoze","ParamStartle","ParamFingerFollow","ParamArmPathR","ParamArmPathL","ParamHeadDrop"};
 inline void require(bool good,const char* message="Unexpected rig data"){if(!good)throw std::runtime_error(message);}
-struct Vertex{float x,y,u,v,alpha;};
+// Signed coverage at the moving edge of the shawl, in illustration pixels.
+// Ordinary surfaces are entirely on the visible side of the edge.
+struct Vertex{float x,y,u,v,alpha,shade=0,edge=1;};
 struct Axis{int channel,stride;vector<float> keys;};
 struct Surface{
  int begin,n,firstVertex;
@@ -29,6 +31,11 @@ struct Surface{
  vector<float> alpha;
 };
 struct Rig {
+ std::array<double,2> fold{};
+ // Depth in illustration pixels, positive towards the viewer. The hand
+ // and the two layers of the cuff share the solved wrist each frame.
+ struct ArmDepth {double forearm=0,wrist=0;};
+ std::array<ArmDepth,2> depth{};
  vector<Surface> shapes;
  vector<Vertex> stream;
  vector<uint16_t> triangles;
@@ -92,6 +99,8 @@ struct Rig {
  // keeps sub-key motion, and rounds changes of tangent along the single
  // reach axis of each mesh. Visibility stays piecewise linear.
  void evaluate(const Pose& values,bool live=false){
+   fold={values[FoldR]*.01,values[FoldL]*.01};
+   depth={};
    struct Sample{int frame;float weight;};
    Sample items[512];
    for(auto& s:shapes){
@@ -149,7 +158,7 @@ struct Rig {
        }
      }
      auto vs=stream.data()+s.firstVertex;
-     for(int j=0;j<s.n;j++){vs[j].x=vs[j].y=0;vs[j].alpha=a;}
+   for(int j=0;j<s.n;j++){vs[j].x=vs[j].y=vs[j].shade=0;vs[j].alpha=a;}
      for(int i=0;i<n;i++){
        auto ptr=xy+s.offsets[items[i].frame];const float w=items[i].weight;
        for(int j=0;j<s.n;j++){vs[j].x+=ptr[2*j]*w;vs[j].y+=ptr[2*j+1]*w;}

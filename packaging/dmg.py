@@ -5,7 +5,8 @@ application = Path(defines["app"]).resolve()
 art = Path(defines["art"]).resolve()
 format = "UDZO"
 filesystem = "HFS+"
-size = "128M"
+# Include the actual app size, rounded file sizes and filesystem overhead.
+size = None
 guide = application.parent / "使用说明.txt"
 files = [str(application), str(guide)]
 symlinks = {"Applications": "/Applications"}

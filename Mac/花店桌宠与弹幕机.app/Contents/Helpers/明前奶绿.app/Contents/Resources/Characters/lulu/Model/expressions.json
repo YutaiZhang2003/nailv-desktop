@@ -1,0 +1,66 @@
+[
+  {
+    "id": "Cry",
+    "name": "哭哭",
+    "seconds": 4.8,
+    "key": 2.08,
+    "expression": true,
+    "caption": "我才没哭呢……再陪我一会儿嘛。",
+    "i": 22,
+    "file": "motions/Cry.motion3.json"
+  },
+  {
+    "id": "P90Ace",
+    "name": "P90 五杀！",
+    "seconds": 5.2,
+    "key": 2.233,
+    "expression": true,
+    "caption": "突突突、突突！诶？我五杀啦！",
+    "i": 23,
+    "file": "motions/P90Ace.motion3.json"
+  },
+  {
+    "id": "Clever",
+    "name": "露露大聪明",
+    "seconds": 4.2,
+    "key": 1.683,
+    "caption": "哼哼，这道题露露早就会啦！",
+    "expression": true,
+    "eyewear": true,
+    "i": 24,
+    "handPhases": {
+      "R": [
+        0.09,
+        0.91,
+        3.22,
+        4.12
+      ],
+      "L": [
+        0.37,
+        1.19,
+        2.98,
+        3.86
+      ]
+    },
+    "file": "motions/Clever.motion3.json"
+  },
+  {
+    "id": "Focus",
+    "name": "认真模式",
+    "seconds": 5.2,
+    "key": 3.217,
+    "caption": "等一下，让我仔细看看……啊，懂了！",
+    "expression": true,
+    "eyewear": true,
+    "i": 25,
+    "handPhases": {
+      "R": [
+        0.11,
+        0.92,
+        3.38,
+        4.24
+      ]
+    },
+    "file": "motions/Focus.motion3.json"
+  }
+]

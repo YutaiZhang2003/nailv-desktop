@@ -79,7 +79,7 @@ int main(int argc,char**argv){
        if(routines&&!scenes.active()&&routine<int(Scene::None))scenes.begin(Scene(routine++));
        a.step(1./60,0,0,true);pose=scenes.tick(1./60,a.pose);
      }
-     auto cmd=r.render(target,pose,nil,!cut&&(!tour||routines||single!=Scene::None||!strcmp(argv[5],"scenes")),scenes.frame);[cmd waitUntilCompleted];require(!cmd.error,"GPU render failed");seconds+=cmd.GPUEndTime-cmd.GPUStartTime;
+     auto cmd=r.render(target,pose,nil,!cut&&(!tour||routines||single!=Scene::None||!strcmp(argv[5],"scenes")),scenes.frame,(tour?stride:1)/60.);[cmd waitUntilCompleted];require(!cmd.error,"GPU render failed");seconds+=cmd.GPUEndTime-cmd.GPUStartTime;
      [target getBytes:bytes.data() bytesPerRow:w*4 fromRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0];
      if(jump){
        if(!i)for(size_t k=0;k<paper.size();k+=4)std::memcpy(paper.data()+k,bytes.data(),4);

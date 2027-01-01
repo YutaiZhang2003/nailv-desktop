@@ -1,0 +1,204 @@
+{
+  "Version": 3,
+  "Parameters": [
+    {
+      "Id": "ParamAngleX",
+      "GroupId": "",
+      "Name": "转头"
+    },
+    {
+      "Id": "ParamAngleY",
+      "GroupId": "",
+      "Name": "仰俯"
+    },
+    {
+      "Id": "ParamAngleZ",
+      "GroupId": "",
+      "Name": "歪头"
+    },
+    {
+      "Id": "ParamBreath",
+      "GroupId": "",
+      "Name": "呼吸"
+    },
+    {
+      "Id": "ParamBodyAngleX",
+      "GroupId": "",
+      "Name": "重心"
+    },
+    {
+      "Id": "ParamEyeBallX",
+      "GroupId": "",
+      "Name": "视线左右"
+    },
+    {
+      "Id": "ParamEyeBallY",
+      "GroupId": "",
+      "Name": "视线上下"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "GroupId": "",
+      "Name": "右眼开合"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "GroupId": "",
+      "Name": "左眼开合"
+    },
+    {
+      "Id": "ParamHairFront",
+      "GroupId": "",
+      "Name": "额前卷发"
+    },
+    {
+      "Id": "ParamHairSide",
+      "GroupId": "",
+      "Name": "鬓发"
+    },
+    {
+      "Id": "ParamPendant",
+      "GroupId": "",
+      "Name": "水滴吊坠"
+    },
+    {
+      "Id": "ParamSleeveR",
+      "GroupId": "",
+      "Name": "右袖"
+    },
+    {
+      "Id": "ParamSleeveL",
+      "GroupId": "",
+      "Name": "左袖"
+    },
+    {
+      "Id": "ParamWeight",
+      "GroupId": "",
+      "Name": "重心转移"
+    },
+    {
+      "Id": "ParamShoulder",
+      "GroupId": "",
+      "Name": "肩线"
+    },
+    {
+      "Id": "ParamHem",
+      "GroupId": "",
+      "Name": "裙摆"
+    },
+    {
+      "Id": "ParamClavicleR",
+      "GroupId": "",
+      "Name": "右肩抬升"
+    },
+    {
+      "Id": "ParamClavicleL",
+      "GroupId": "",
+      "Name": "左肩抬升"
+    },
+    {
+      "Id": "ParamGather",
+      "GroupId": "",
+      "Name": "双肩前收"
+    },
+    {
+      "Id": "ParamMouth",
+      "GroupId": "",
+      "Name": "嘴形"
+    },
+    {
+      "Id": "ParamBlush",
+      "GroupId": "",
+      "Name": "腮红"
+    },
+    {
+      "Id": "ParamLiftR",
+      "GroupId": "",
+      "Name": "右手手势"
+    },
+    {
+      "Id": "ParamLiftL",
+      "GroupId": "",
+      "Name": "左手手势"
+    },
+    {
+      "Id": "ParamCry",
+      "GroupId": "",
+      "Name": "委屈与泪光"
+    },
+    {
+      "Id": "ParamSob",
+      "GroupId": "",
+      "Name": "抽泣嘴形"
+    },
+    {
+      "Id": "ParamTearR",
+      "GroupId": "",
+      "Name": "右颊泪痕"
+    },
+    {
+      "Id": "ParamTearL",
+      "GroupId": "",
+      "Name": "左颊泪痕"
+    },
+    {
+      "Id": "ParamAction",
+      "GroupId": "",
+      "Name": "动作编号"
+    },
+    {
+      "Id": "ParamBeat",
+      "GroupId": "",
+      "Name": "动作进度"
+    },
+    {
+      "Id": "ParamGrin",
+      "GroupId": "",
+      "Name": "露露大白牙"
+    },
+    {
+      "Id": "ParamGlasses",
+      "GroupId": "",
+      "Name": "佩戴眼镜"
+    }
+  ],
+  "ParameterGroups": [],
+  "Parts": [
+    {
+      "Id": "PartBackHair",
+      "Name": "后发"
+    },
+    {
+      "Id": "PartBody",
+      "Name": "上衣与裙装"
+    },
+    {
+      "Id": "PartArms",
+      "Name": "衣袖与手"
+    },
+    {
+      "Id": "PartHead",
+      "Name": "脸与贝雷帽"
+    },
+    {
+      "Id": "PartHair",
+      "Name": "鬓发"
+    },
+    {
+      "Id": "PartEyes",
+      "Name": "眼睛"
+    },
+    {
+      "Id": "PartJewelry",
+      "Name": "水滴项链"
+    },
+    {
+      "Id": "PartFace",
+      "Name": "嘴形与脸颊"
+    },
+    {
+      "Id": "PartAccent",
+      "Name": "反应符号"
+    }
+  ]
+}

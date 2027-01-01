@@ -480,7 +480,7 @@ final class Board: NSView, NSViewToolTipOwner {
         let heading = rect(r.minX+34,r.minY,otherReminders > 0 ? 123 : 143,30)
         switch n {
         case .daily(let daily):
-            label((daily.preview ? "预览 · " : "奶绿提醒 · ") + daily.activity.spec.heading,heading,13.5,.bold,.white)
+            label((daily.preview ? "预览 · " : "花店提醒 · ") + daily.activity.spec.heading,heading,13.5,.bold,.white)
             label("本地  " + daily.clock,time,11.5,.semibold,.white,align:.center,time:true)
             label(daily.message,rect(r.minX+14,r.minY+32,r.width-28,36),15.4,.semibold,ink)
         case .event(let event):

@@ -56,7 +56,7 @@ for scale in [1,2] {
         NSBezierPath(ovalIn:NSRect(x:x-2,y:188,width:4,height:4)).fill()
     }
     NSGraphicsContext.restoreGraphicsState()
-    label("从「应用程序」打开，让奶绿带你认识对话和日历。",51,14,.semibold,0x365636)
+    label("从「应用程序」打开，在花店选明前奶绿或雫露露。",51,14,.semibold,0x365636)
     label("本机功能无需密钥。早晚报和直播提醒可在首次设置时分别开启。",26,12.5,.medium,0x56634a)
     NSGraphicsContext.restoreGraphicsState()
     let url=URL(fileURLWithPath:CommandLine.arguments[1]).appendingPathComponent(scale==1 ? "install.png":"install@2x.png")

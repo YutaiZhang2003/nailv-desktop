@@ -1,0 +1,47 @@
+{
+  "Type": "Live2D Expression",
+  "FadeInTime": 0.27,
+  "FadeOutTime": 0.34,
+  "Parameters": [
+    {
+      "Id": "ParamEyeROpen",
+      "Value": 1,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "Value": -0.96,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamEyeBallX",
+      "Value": 0.04,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamEyeBallY",
+      "Value": 0.24,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamMouth",
+      "Value": 0.749549,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamBlush",
+      "Value": 0.39,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamCry",
+      "Value": 0,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamSob",
+      "Value": 0,
+      "Blend": "Overwrite"
+    }
+  ]
+}

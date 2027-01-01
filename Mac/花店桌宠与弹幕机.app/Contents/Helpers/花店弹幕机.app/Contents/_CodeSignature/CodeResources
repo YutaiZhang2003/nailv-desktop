@@ -16,6 +16,10 @@
 		<data>
 		X7rQKSrmjSAM1RetPD0wGxsMHu4=
 		</data>
+		<key>Resources/characters.json</key>
+		<data>
+		lXpupeFrrkmPSdtRa1yzaRlY2RE=
+		</data>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -38,6 +42,13 @@
 			<key>hash2</key>
 			<data>
 			JdJzhZg6Oz451mx97zK2w15MZBh8cRooMcJzSIuKGS0=
+			</data>
+		</dict>
+		<key>Resources/characters.json</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			tU7z8rKx/heAymNsp+4HkGMmTGd3rnLgU3VD92N7Kp8=
 			</data>
 		</dict>
 	</dict>

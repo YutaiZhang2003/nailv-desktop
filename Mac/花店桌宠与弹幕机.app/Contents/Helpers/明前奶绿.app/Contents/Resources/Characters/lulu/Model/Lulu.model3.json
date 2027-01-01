@@ -1,0 +1,193 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Lulu.moc3",
+    "Textures": [
+      "textures/texture_00.png"
+    ],
+    "DisplayInfo": "Lulu.cdi3.json",
+    "Expressions": [
+      {
+        "Name": "哭哭",
+        "File": "expressions/Cry.exp3.json"
+      },
+      {
+        "Name": "P90 五杀！",
+        "File": "expressions/P90Ace.exp3.json"
+      },
+      {
+        "Name": "露露大聪明",
+        "File": "expressions/Clever.exp3.json"
+      },
+      {
+        "Name": "认真模式",
+        "File": "expressions/Focus.exp3.json"
+      }
+    ],
+    "Motions": {
+      "Idle": [
+        {
+          "File": "motions/Idle.motion3.json",
+          "FadeInTime": 0.25,
+          "FadeOutTime": 0.25
+        }
+      ],
+      "Daily": [
+        {
+          "File": "motions/DoubleV.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Giggle.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Switch.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Hello.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Catch.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Box.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Nope.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Cheeks.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Curl.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Drop.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Wake.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Heart.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Grin.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        }
+      ],
+      "Scene": [
+        {
+          "File": "motions/LastLife.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Beat.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Crane.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/TestMic.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Chorus.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Lights.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Read.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Sleepy.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Reply.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        }
+      ],
+      "Expression": [
+        {
+          "File": "motions/Cry.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/P90Ace.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Clever.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        },
+        {
+          "File": "motions/Focus.motion3.json",
+          "FadeInTime": 0,
+          "FadeOutTime": 0
+        }
+      ]
+    }
+  },
+  "Groups": [
+    {
+      "Target": "Parameter",
+      "Name": "EyeBlink",
+      "Ids": [
+        "ParamEyeLOpen",
+        "ParamEyeROpen"
+      ]
+    }
+  ],
+  "HitAreas": [
+    {
+      "Id": "ArtMeshHead",
+      "Name": "Head"
+    },
+    {
+      "Id": "ArtMeshUniform",
+      "Name": "Body"
+    }
+  ]
+}

@@ -49,6 +49,9 @@ case "$1" in
         plutil -lint Info.plist
         cp Info.plist "$app/Contents/"
         cp Badge.icns Portrait.png Welcome.mov "$app/Contents/Resources/"
+        if [[ -f ../pet/Characters/characters.json ]]; then
+            cp ../pet/Characters/characters.json "$app/Contents/Resources/"
+        fi
         "${compiler[@]}" -O -whole-module-optimization -framework AppKit -lsqlite3 App.swift main.swift "${butler[@]}" "${src[@]}" "${wechat[@]}" -o "$app/Contents/MacOS/NailvTasks"
         codesign --force --sign - --timestamp=none "$app"
         codesign --verify --deep --strict --verbose "$app"

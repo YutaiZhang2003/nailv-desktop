@@ -83,7 +83,7 @@ struct SettingsView: View {
         HStack(spacing:0) {
             VStack(spacing:0) {
                 FlowerAvatar(image:model.avatar,size:62).padding(.top,43)
-                Text("奶绿的花店").font(.system(size:17,weight:.semibold)).padding(.top,10)
+                Text("花店设置").font(.system(size:17,weight:.semibold)).padding(.top,10)
                 if let checker = model.updates {
                     Text("v\(checker.installed.description)").font(.system(size:12,design:.rounded))
                         .foregroundColor(.muted).padding(.top,3)
@@ -117,6 +117,14 @@ struct SettingsView: View {
                 HStack {
                     Text(model.page.title).font(.system(size:23,weight:.bold))
                     Spacer(minLength:4)
+                    if model.page == .pet && model.characters.count > 1 {
+                        if let current = model.selectedPet {
+                            Text(current).font(.system(size:13)).foregroundColor(.muted)
+                        }
+                        Button { model.change(.choosePet) } label: {
+                            Label("选择桌宠…",systemImage:"person.2")
+                        }.buttonStyle(.bordered)
+                    }
                     if model.page == .calendar || model.page == .schedule {
                         GardenUndo(history:model.calendar.history,hidden:model.prefs.bool(forKey:"privacy")) {model.change(.changedSchedule)}
                         CalendarZoneLabel(diary:model.calendar)
@@ -208,7 +216,7 @@ struct SettingsView: View {
                     petToggle("偶尔播放场景",.mixScenes).disabled(!natural || !random)
                 }
             }
-            FooterButton("显示奶绿","leaf.fill") { model.change(.showPet) }
+            FooterButton("显示桌宠","leaf.fill") { model.change(.showPet) }
         }
     }
     private func boardToggle(_ label: String, _ key: BoardOption) -> some View {
@@ -249,7 +257,7 @@ struct SettingsView: View {
                     }.labelsHidden().pickerStyle(.segmented).frame(width:204)
                 }
             }
-            FooterButton("移到奶绿旁边","arrow.up.left.and.down.right.and.arrow.up.right.and.down.left") { model.change(.position) }
+            FooterButton("移到桌宠旁边","arrow.up.left.and.down.right.and.arrow.up.right.and.down.left") { model.change(.position) }
         }
     }
     private var schedule: some View {

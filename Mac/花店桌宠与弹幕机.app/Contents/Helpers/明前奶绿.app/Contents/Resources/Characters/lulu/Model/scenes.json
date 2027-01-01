@@ -1,0 +1,144 @@
+[
+  {
+    "id": "LastLife",
+    "name": "最后一颗心",
+    "seconds": 6.4,
+    "key": 4.52,
+    "caption": "只剩一颗心了！再按一下，险胜。",
+    "group": "游戏",
+    "i": 13,
+    "file": "motions/LastLife.motion3.json"
+  },
+  {
+    "id": "Beat",
+    "name": "左右连击",
+    "seconds": 6.4,
+    "key": 4.81,
+    "caption": "左、右、左，最后两个一起敲！",
+    "group": "游戏",
+    "i": 14,
+    "handPhases": {
+      "R": [
+        0.045,
+        0.73,
+        5.39,
+        6.19
+      ],
+      "L": [
+        0.16,
+        0.87,
+        5.24,
+        6.07
+      ]
+    },
+    "file": "motions/Beat.motion3.json"
+  },
+  {
+    "id": "Crane",
+    "name": "夹到小水滴",
+    "seconds": 7.6,
+    "key": 4.86,
+    "caption": "看准时机按下去，夹稳了再松口气。",
+    "group": "游戏",
+    "i": 15,
+    "handPhases": {
+      "L": [
+        0.27,
+        1.05,
+        2.05,
+        2.99
+      ]
+    },
+    "file": "motions/Crane.motion3.json"
+  },
+  {
+    "id": "TestMic",
+    "name": "喂，听得见吗",
+    "seconds": 6.2,
+    "key": 2.09,
+    "caption": "敲两下麦，贴近听一听，收到回音啦。",
+    "group": "歌回",
+    "i": 16,
+    "handPhases": {
+      "L": [
+        0.32,
+        1.043,
+        1.94,
+        2.94
+      ]
+    },
+    "file": "motions/TestMic.motion3.json"
+  },
+  {
+    "id": "Chorus",
+    "name": "副歌到啦",
+    "seconds": 7.2,
+    "key": 4.31,
+    "caption": "闭眼唱起副歌，最后一个音留给你。",
+    "group": "歌回",
+    "i": 17,
+    "handPhases": {
+      "L": [
+        1.01,
+        2.05,
+        3.12,
+        4.16
+      ]
+    },
+    "file": "motions/Chorus.motion3.json"
+  },
+  {
+    "id": "Lights",
+    "name": "双倍应援",
+    "seconds": 6.4,
+    "key": 3.95,
+    "caption": "两根荧光棒，给自己打气！",
+    "group": "歌回",
+    "i": 18,
+    "file": "motions/Lights.motion3.json"
+  },
+  {
+    "id": "Read",
+    "name": "我看到你了",
+    "seconds": 6.8,
+    "key": 4.64,
+    "caption": "往左看，往右看，原来你在这里！",
+    "group": "弹幕",
+    "i": 19,
+    "handPhases": {
+      "R": [
+        0.21,
+        0.91,
+        1.5,
+        2.28
+      ],
+      "L": [
+        1.86,
+        2.57,
+        3.57,
+        4.37
+      ]
+    },
+    "file": "motions/Read.motion3.json"
+  },
+  {
+    "id": "Sleepy",
+    "name": "才没有困",
+    "seconds": 7.2,
+    "key": 5.21,
+    "caption": "刚被弹幕逮住，就举牌给自己辩解。",
+    "group": "弹幕",
+    "i": 20,
+    "file": "motions/Sleepy.motion3.json"
+  },
+  {
+    "id": "Reply",
+    "name": "回你一颗心",
+    "seconds": 7,
+    "key": 4.68,
+    "caption": "拆开一封鼓励，悄悄把心送回来。",
+    "group": "弹幕",
+    "i": 21,
+    "file": "motions/Reply.motion3.json"
+  }
+]

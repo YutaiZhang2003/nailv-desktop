@@ -1,0 +1,42 @@
+{
+  "selectionMode": "single",
+  "defaultCharacter": "nailv",
+  "characters": [
+    {
+      "id": "nailv",
+      "name": "明前奶绿",
+      "shortName": "奶绿",
+      "costume": "春秋常服",
+      "runtime": "nailv",
+      "location": "奶绿花店",
+      "symbol": "camera.macro",
+      "accent": "638344",
+      "landscape": "stage/shop.webp",
+      "portrait": "06-预览/选择页全身.png",
+      "directory": "明前奶绿",
+      "status": "released",
+      "model": "03-模型与贴图/Nailv/Nailv.model3.json",
+      "greeting": "Wave",
+      "focus": 0.845
+    },
+    {
+      "id": "lulu",
+      "name": "雫露露",
+      "shortName": "露露",
+      "costume": "水手服",
+      "runtime": "artmesh",
+      "displayScale": 0.94,
+      "soleLine": 0.974,
+      "location": "海边车站",
+      "symbol": "water.waves",
+      "accent": "377CAB",
+      "landscape": "stage/station.webp",
+      "portrait": "06-预览/选择页全身.png",
+      "directory": "雫露露",
+      "status": "desktop-local",
+      "model": "03-模型与贴图/LuluDaily/Lulu.model3.json",
+      "greeting": "DoubleV",
+      "focus": 0.97
+    }
+  ]
+}

@@ -121,7 +121,21 @@ import SwiftUI
         } else {
           DispatchQueue.main.asyncAfter(deadline:.now()+0.9) { [weak self] in
             guard let self else {return}
-            if !self.prefs.bool(forKey:GardenWelcome.key) {self.showWelcome()}
+            guard !self.prefs.bool(forKey:GardenWelcome.key) else { return }
+            // Keep the two first-run windows from fighting for focus. A selector
+            // only writes the character ID after a successful, visible swap.
+            self.settings.pet.synchronize()
+            let paired = NSRunningApplication.runningApplications(withBundleIdentifier:FlowerBundle.prefix+".teatime")
+            if self.settings.characters.count > 1, self.settings.selectedPet == nil,
+               paired.contains(where:{ !$0.isTerminated }) {
+                self.settings.onPetChange = { [weak self] in
+                    guard let self, self.settings.selectedPet != nil else { return }
+                    self.settings.onPetChange = {}
+                    self.companion = Self.petFrame()
+                    if self.position == nil { self.resize() }
+                    if !self.prefs.bool(forKey:GardenWelcome.key) { self.showWelcome() }
+                }
+            } else { self.showWelcome() }
           }
         }
         sample()
@@ -340,13 +354,13 @@ import SwiftUI
         let tip = board.status
         let cx=board.tasks.filter{$0.source.isOpenAI && !$0.finished}.count
         let split=filter == .both ? "\nGPT 运行中 \(cx) · Claude 运行中 \(running-cx)" : "\n" + filter.label
-        item.button?.toolTip = "花店弹幕机 · " + tip + split + (board.notice.map { "\n奶绿提醒 · " + $0.title(privateMode:board.privacy) } ?? "")
+        item.button?.toolTip = "花店弹幕机 · " + tip + split + (board.notice.map { "\n花店提醒 · " + $0.title(privateMode:board.privacy) } ?? "")
         let mark = board.notice == nil ? "bubble.left.and.bubble.right.fill" : "bell.badge.fill"
         if item.button?.image?.accessibilityDescription != mark {
             let image = NSImage(systemSymbolName:mark,accessibilityDescription:mark)
             item.button?.image = image
         }
-        item.button?.setAccessibilityLabel(board.notice.map { "奶绿提醒 · " + $0.title(privateMode:board.privacy) } ?? "花店弹幕机")
+        item.button?.setAccessibilityLabel(board.notice.map { "花店提醒 · " + $0.title(privateMode:board.privacy) } ?? "花店弹幕机")
         if tip != statusText {
             statusText = tip
             let counts = (running > 0 ? " \(running)" : "") + (done > 0 ? " ✓\(done)" : "")
@@ -496,7 +510,7 @@ import SwiftUI
             }
             submenu.addItem(.separator())
         }
-        option("奶绿挥手",#selector(toggleWave),checked:schedule.wave)
+        option("桌宠挥手",#selector(toggleWave),checked:schedule.wave)
     }
     @objc private func acknowledgeFromMenu(_ sender:NSMenuItem) {
         if let notice = sender.representedObject as? BoardNotice { answer(notice,delay:sender.tag) }
@@ -549,18 +563,20 @@ import SwiftUI
             if err != nil {DispatchQueue.main.async {NSSound.beep()}}
         }
     }
-    @objc private func openPet() {
+    @objc private func openPet() { openCompanion(choose:false) }
+    private func openCompanion(choose:Bool) {
         let id = "io.github.nailv-desktop.teatime"
         if NSRunningApplication.runningApplications(withBundleIdentifier:id).contains(where:{ !$0.isTerminated }) {
-            DistributedNotificationCenter.default().postNotificationName(Notification.Name("io.github.nailv-desktop.teatime.show"),
-                object:"io.github.nailv-desktop.together",userInfo:nil,deliverImmediately:true)
+            DistributedNotificationCenter.default().postNotificationName(
+                Notification.Name(id+(choose ? ".choose" : ".show")),
+                object:FlowerBundle.prefix+(choose ? ".taskbubbles" : ".together"),userInfo:nil,deliverImmediately:true)
             return
         }
         let sibling = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("明前奶绿.app")
         let installed = URL(fileURLWithPath:"/Applications/花店桌宠与弹幕机.app/Contents/Helpers/明前奶绿.app")
         func unavailable() {
             let alert = NSAlert()
-            alert.messageText = "无法打开奶绿桌宠"
+            alert.messageText = "无法打开桌宠"
             alert.informativeText = "请打开「花店桌宠与弹幕机」，或把两个独立应用放在同一文件夹。"
             alert.runModal()
         }
@@ -571,6 +587,7 @@ import SwiftUI
         let config = NSWorkspace.OpenConfiguration()
         config.activates = false
         config.addsToRecentItems = false
+        if choose { config.arguments = ["--choose-character"] }
         NSWorkspace.shared.openApplication(at:url,configuration:config) { target,error in
             DispatchQueue.main.async { [weak self] in
                 guard target != nil, error == nil else { unavailable();return }
@@ -629,7 +646,7 @@ import SwiftUI
             add("新版本 " + update.tag + " · 查看更新…", #selector(openUpdates)).image =
                 NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
         }
-        add("打开奶绿桌宠",#selector(openPet)).image = NSImage(systemSymbolName:"leaf.fill",accessibilityDescription:"打开奶绿桌宠")
+        add("打开桌宠",#selector(openPet)).image = NSImage(systemSymbolName:"leaf.fill",accessibilityDescription:"打开桌宠")
         add("花店日历…",#selector(openCalendar)).image = NSImage(systemSymbolName:"calendar",accessibilityDescription:nil)
         add("花店早报",#selector(openMorning)).image=NSImage(systemSymbolName:"sun.max",accessibilityDescription:nil)
         add("花店晚报",#selector(openEvening)).image=NSImage(systemSymbolName:"moon.stars",accessibilityDescription:nil)
@@ -691,7 +708,7 @@ import SwiftUI
         add("完成后保留").submenu = keepMenu
         _ = add("空闲时自动隐藏",#selector(toggleIdle),check:idleHidden)
         _ = add("隐藏会话和日历标题",#selector(togglePrivacy),check:board.privacy)
-        _ = add("移到奶绿旁边",#selector(resetPosition))
+        _ = add("移到桌宠旁边",#selector(resetPosition))
         let opacity = NSMenu()
         for percent in [100,85,70] {
             let entry = NSMenuItem(title:"\(percent)%",action:#selector(opacityChanged(_:)),keyEquivalent:"")
@@ -904,6 +921,7 @@ extension Overlay {
             }
         case .position: resetPosition()
         case .showPet: openPet()
+        case .choosePet: openCompanion(choose:true)
         case .changedSchedule: preview = nil; checkSchedule()
         case .preview(let activity):
             guard board.notice?.preview != false else { NSSound.beep(); return }

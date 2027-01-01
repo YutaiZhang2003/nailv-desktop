@@ -31,26 +31,27 @@ import SwiftUI
         assert(installed == FlowerVersion("v2.0.0"))
         let current = FlowerVersion("v2.0.17")!
         assert(current > installed && current > FlowerVersion("2.0.9")!)
-        assert(current < FlowerVersion("2.1.0")!)
+        assert(current < FlowerVersion("2.5.0")!)
         assert(!schedule.enabled && !prefs.bool(forKey:"flowerChat.publicRecall.v1"))
         assert(prefs.object(forKey:"flowerChat.enabled.v1") == nil)
         assert(installed > previous && installed > FlowerVersion("1.99.99")!)
         assert(previous > FlowerVersion("v1.7.3")!)
         assert(previous < FlowerVersion("1.10.0")!)
         assert(previous > FlowerVersion("v1.6.99")!)
-        for bad in ["", "v", "v1.7", "1.7.", "1.7.3-beta", "v1.7.3/..", "v01.7.0", "1.2.3.4", "-1.2.3"] {
+        for bad in ["", "v", "v2.5", "v1.7", "1.7.", "1.7.3-beta", "v1.7.3/..", "v01.7.0", "1.2.3.4", "-1.2.3"] {
             assert(FlowerVersion(bad) == nil)
         }
-        let sample = Data(#"{"tag_name":"v2.1.0","name":"花店桌宠与弹幕机 · 新版本","html_url":"https://example.org/","draft":false,"prerelease":false}"#.utf8)
+        let sample = Data(#"{"tag_name":"v2.5.0","name":"花店桌宠与弹幕机 · 新版本","html_url":"https://example.org/","draft":false,"prerelease":false}"#.utf8)
         let next = try FlowerRelease.parse(data:sample,status:200)
-        assert(next.page.absoluteString == "https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v2.1.0")
+        assert(next.version == FlowerVersion("2.5.0") && current < next.version!)
+        assert(next.page.absoluteString == "https://github.com/YutaiZhang2003/nailv-desktop/releases/tag/v2.5.0")
         let request = FlowerRelease.request
         assert(request.url?.absoluteString == "https://api.github.com/repos/YutaiZhang2003/nailv-desktop/releases/latest")
         assert(request.httpBody == nil && !request.httpShouldHandleCookies && request.value(forHTTPHeaderField:"Authorization") == nil)
         for status in [403,404,429,500] { assert((try? FlowerRelease.parse(data:sample,status:status)) == nil) }
-        for invalid in [#"{"tag_name":"v2.1.0","draft":true,"prerelease":false}"#,
-                        #"{"tag_name":"v2.1.0","draft":false,"prerelease":true}"#,
-                        #"{"tag_name":"v2.1.0-rc1","draft":false,"prerelease":false}"#, "{}"] {
+        for invalid in [#"{"tag_name":"v2.5.0","draft":true,"prerelease":false}"#,
+                        #"{"tag_name":"v2.5.0","draft":false,"prerelease":true}"#,
+                        #"{"tag_name":"v2.5.0-rc1","draft":false,"prerelease":false}"#, "{}"] {
             assert((try? FlowerRelease.parse(data:Data(invalid.utf8),status:200)) == nil)
         }
         var requests = 0, banners = 0, fail = false
@@ -348,8 +349,10 @@ import SwiftUI
         model.readLogin(.disable)
         try await settle()
         assert(requests == 4 && banners == 1 && checker.error == nil && model.login == .off)
-        assert(UpdateCheck(installed:FlowerVersion("2.1.0")!,prefs:prefs).newer == nil)
-        assert(UpdateCheck(installed:FlowerVersion("2.2.0")!,prefs:prefs).newer == nil)
+        assert(UpdateCheck(installed:FlowerVersion("2.5.0")!,prefs:prefs).newer == nil)
+        assert(UpdateCheck(installed:FlowerVersion("2.5.1")!,prefs:prefs).newer == nil)
+        assert(UpdateCheck(installed:current,prefs:prefs).newer == next)
+        assert(UpdateCheck(installed:FlowerVersion("2.2.0")!,prefs:prefs).newer == next)
         assert(UpdateCheck(installed:installed,prefs:prefs).newer == next)
         print("PASS stable releases, safe links, daily throttle, repeat suppression, manual retry, login states, time collisions and seven settings pages")
     }

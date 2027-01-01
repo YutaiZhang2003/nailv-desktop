@@ -1,20 +1,30 @@
 #import <AppKit/AppKit.h>
 #include "Render.hpp"
-#include <memory>
+#include "Greeting.hpp"
 #include "Actions.hpp"
 #include "PetShortcuts.hpp"
 enum class BoardDestination { Show, Settings, Butler, Calendar };
 using namespace tea;
-enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Settings,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,HairTuck,RestCheek,ScrollPhone,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes};
+enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,End,Jump,Occasional,ShowBoard,Settings,Picker,WearGlasses,Small=20,Medium,Large,Huge,DailyStart=40,PolishGlasses=DailyStart+ActionPlayer::count,EchoBubble,HairTuck,RestCheek,ScrollPhone,SceneStart=60,Tour=SceneStart+sceneCount,StopScene,AmbientScenes,ArtStart=100};
 @class Companion;
 @interface CharacterView : MTKView
 @property(weak) Companion *host;
 @property NSPoint startMouse, startOrigin;
 @property BOOL down, dragged, caught;
+-(void)fitCharacter;
+-(NSPoint)gazeOrigin;
 @end
-@interface Companion : NSObject <NSApplicationDelegate, MTKViewDelegate, NSMenuDelegate> {
+@interface Companion : NSObject <NSApplicationDelegate, MTKViewDelegate, NSMenuDelegate, NSWindowDelegate> {
  @public
- std::unique_ptr<Renderer> renderer;
+ std::shared_ptr<CharacterModel> renderer;
+ ArtMesh *stage;
+ NSDictionary *catalog,*character;
+ NSString *resources;
+ CharacterPicker *picker;
+ NSOperationQueue *previewWorker;
+ int lastArt;
+ double swayTime;
+ BOOL selecting,luluGlasses;
  Animator motion;
  HopPlayer hop;
  ActionPlayer daily;
@@ -41,6 +51,10 @@ enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,E
  double nextReactionUntil,lastReaction;
 }
 -(void)clicked:(BOOL)wink;
+-(void)openPicker:(NSNotification*)note;
+-(void)makeMenu;
+-(void)syncPlayback;
+-(void)doubleTap;
 -(void)popup:(NSEvent*)e;
 -(void)clamp;
 -(void)savePlacement;
@@ -53,6 +67,15 @@ enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,E
 @end
 
 @implementation CharacterView
+-(void)fitCharacter{
+ Companion *pet=self.host;
+ if(pet&&self.superview)self.frame=gallery::characterFrame(pet->character,self.superview.bounds,NO);
+}
+-(void)resizeWithOldSuperviewSize:(NSSize)oldSize{[self fitCharacter];}
+-(NSPoint)gazeOrigin{
+ NSRect body=self.frame;
+ return NSMakePoint(NSMidX(body),NSMinY(body)+NSHeight(body)*.711);
+}
 -(BOOL)acceptsFirstMouse:(NSEvent*)event {return YES;}
 -(BOOL)mouseDownCanMoveWindow{return NO;}
 -(void)mouseDown:(NSEvent*)e{
@@ -73,7 +96,7 @@ enum Choice {Once=1,Smile,Auto,Continuous,Calm,Follow,Pass,Pin,Pause,Home,Hide,E
  self.down=NO;
  if(self.dragged){[self.host clamp];[self.host savePlacement];}
  else if(self.caught)return;
- else if(e.clickCount>=2&&!(e.modifierFlags&NSEventModifierFlagOption))[self.host request:DailyStart+int(tea::Action::Pout)];
+ else if(e.clickCount>=2&&!(e.modifierFlags&NSEventModifierFlagOption))[self.host doubleTap];
  else [self.host request:(e.modifierFlags&NSEventModifierFlagOption)?Smile:Once];
 }
 -(void)rightMouseDown:(NSEvent*)e{[self.host popup:e];}
@@ -87,13 +110,58 @@ static const int heights[]={196,280,392,518};
  if(icon)item.image=[NSImage imageWithSystemSymbolName:icon accessibilityDescription:nil];
  [menu addItem:item];return item;
 }
+-(void)doubleTap{
+ [self request:stage?ArtStart+[self artIndex:@"DoubleV"]:DailyStart+int(tea::Action::Pout)];
+}
+-(int)artIndex:(NSString*)key{return std::max(0,stage->index(key));}
 -(void)makeMenu {
  actions=[NSMenu new];actions.autoenablesItems=NO;actions.delegate=self;
- if (@available(macOS 14.0, *)) [actions addItem:[NSMenuItem sectionHeaderWithTitle:@"明前奶绿  ·  春秋常服"]];
+ if(!status)status=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+ NSString *name=character[@"name"]?:@"VDesk";
+ status.button.image=[NSImage imageWithSystemSymbolName:@"leaf.fill" accessibilityDescription:name];
+ if(!status.button.image)status.button.title=@"V";
+ status.menu=actions;
+ if(character){
+   if (@available(macOS 14.0, *)) [actions addItem:[NSMenuItem sectionHeaderWithTitle:[NSString stringWithFormat:@"%@  ·  %@",name,character[@"costume"]]]];
+ }
+ if([catalog[@"characters"]count]>1){
+   [self add:actions name:@"选择桌宠…" tag:Picker symbol:@"person.2"];
+   [actions addItem:NSMenuItem.separatorItem];
+ }
+ if(!character){
+   status.button.toolTip=@"VDesk · 选择桌宠";
+   [self add:actions name:@"退出桌宠" tag:End symbol:@"power"];return;
+ }
+ gestures=[[NSMenu alloc]initWithTitle:@"日常动作"];gestures.autoenablesItems=NO;gestures.delegate=self;
+ scenarios=[[NSMenu alloc]initWithTitle:@"场景动作"];scenarios.autoenablesItems=NO;scenarios.delegate=self;
+ if(stage){
+   const bool eyewear=stage->supportsGlasses&&[character[@"id"]isEqual:@"lulu"];
+   if(eyewear){
+     auto wear=[self add:actions name:@"佩戴眼镜" tag:WearGlasses symbol:@"eyeglasses"];
+     wear.state=stage->glasses;
+     wear.toolTip=@"记住露露的眼镜造型，待机和做动作时都保留";
+     for(int i=0;i<stage->items.count;i++){
+       NSDictionary *clip=stage->items[i];
+       if(![clip[@"eyewear"]boolValue])continue;
+       NSString *icon=[clip[@"id"]isEqual:@"Focus"]?@"lightbulb":@"sparkles";
+       auto button=[self add:actions name:clip[@"name"] tag:ArtStart+i symbol:icon];
+       button.toolTip=[clip[@"caption"] stringByAppendingString:@"\n动作结束后恢复原来的眼镜设置"];
+     }
+     [actions addItem:NSMenuItem.separatorItem];
+   }
+   [self add:actions name:@"挥手打招呼" tag:Once symbol:@"hand.wave"];
+   [self add:actions name:@"藏了一颗心" tag:Smile symbol:@"heart"];
+   for(int i=0;i<stage->items.count;i++){
+     NSDictionary *clip=stage->items[i];
+     if(eyewear&&[clip[@"eyewear"]boolValue])continue;
+     auto group=i<stage->dailyCount?gestures:i<stage->dailyCount+stage->sceneTotal?scenarios:actions;
+     NSString *icon=group==actions?@"theatermasks":group==gestures?@"sparkles":@{@"游戏":@"gamecontroller",@"歌回":@"music.mic"}[clip[@"group"]]?:@"bubble.left";
+     [self add:group name:clip[@"name"] tag:ArtStart+i symbol:icon].toolTip=clip[@"caption"];
+   }
+ }else{
  [self add:actions name:@"摇头晃脑" tag:Once symbol:@"music.note"];
  [self add:actions name:@"眨眼打招呼" tag:Smile symbol:@"sparkles"];
  [self add:actions name:@"原地小跳" tag:Jump symbol:@"arrow.up"];
- gestures=[[NSMenu alloc]initWithTitle:@"日常动作"];gestures.autoenablesItems=NO;
  NSArray *symbols=@[@"eyeglasses",@"moon.zzz",@"cup.and.saucer",@"leaf",@"questionmark.bubble",@"cloud.bolt",@"hand.wave"];
  for(int i=0;i<ActionPlayer::count;i++){
    auto item=[self add:gestures name:[NSString stringWithUTF8String:clips[i].title] tag:DailyStart+i symbol:symbols[i]];
@@ -105,14 +173,16 @@ static const int heights[]={196,280,392,518};
  [self add:gestures name:@"整理刘海" tag:HairTuck symbol:@"comb"].toolTip=@"把碎发轻轻拨到耳边";
  [self add:gestures name:@"撑脸发呆" tag:RestCheek symbol:@"cloud"].toolTip=@"托着脸走神一会儿";
  [self add:gestures name:@"低头玩手机" tag:ScrollPhone symbol:@"iphone"].toolTip=@"刷两下手机，看到有趣的东西偷笑";
+ }
  NSMenuItem *more=[[NSMenuItem alloc]initWithTitle:@"日常动作" action:nil keyEquivalent:@""];
  more.image=[NSImage imageWithSystemSymbolName:@"sparkle" accessibilityDescription:nil];
  more.submenu=gestures;[actions addItem:more];
- scenarios=[[NSMenu alloc]initWithTitle:@"场景动作"];scenarios.autoenablesItems=NO;scenarios.delegate=self;
+ if(!stage){
  NSArray *icons=@[@"umbrella",@"leaf",@"gamecontroller",@"music.mic",@"sparkles",@"figure.strengthtraining.traditional",@"soccerball",@"book.closed",@"message.fill"];
  for(int i=0;i<sceneCount;i++)[self add:scenarios name:[NSString stringWithUTF8String:sceneNames[i]] tag:SceneStart+i symbol:icons[i]];
+ }
  [scenarios addItem:NSMenuItem.separatorItem];
- [self add:scenarios name:@"依次播放九个场景" tag:Tour symbol:@"play.circle"];
+ [self add:scenarios name:stage?@"依次播放所有场景":@"依次播放九个场景" tag:Tour symbol:@"play.circle"];
  [self add:scenarios name:@"结束场景" tag:StopScene symbol:@"stop.circle"];
  [self add:scenarios name:@"待机时偶尔进入场景" tag:AmbientScenes symbol:nil].toolTip=@"自然待机并开启随机动作时，每隔两三个日常动作播放一个场景";
  NSMenuItem *sceneMenu=[[NSMenuItem alloc]initWithTitle:@"场景动作" action:nil keyEquivalent:@""];
@@ -123,7 +193,7 @@ static const int heights[]={196,280,392,518};
  [self add:actions name:@"持续摇头" tag:Continuous symbol:nil];
  [self add:actions name:@"安静待机" tag:Calm symbol:nil];
  [actions addItem:NSMenuItem.separatorItem];
- [self add:actions name:@"待机时随机做动作" tag:Occasional symbol:nil].toolTip=@"只在自然待机时生效，鼓脸需要双击或点菜单";
+ [self add:actions name:@"待机时随机做动作" tag:Occasional symbol:nil].toolTip=stage?@"自然待机时播放日常动作，哭哭需要点菜单":@"只在自然待机时生效，鼓脸需要双击或点菜单";
  [self add:actions name:@"跟随鼠标看" tag:Follow symbol:nil];
  [self add:actions name:@"保持置顶" tag:Pin symbol:nil];
  [self add:actions name:@"鼠标穿透" tag:Pass symbol:nil].toolTip=@"从菜单栏的叶子图标可关闭穿透";
@@ -136,23 +206,24 @@ static const int heights[]={196,280,392,518};
  [self add:actions name:@"花店设置…" tag:Settings symbol:@"gearshape"].keyEquivalent=@",";
  [self add:actions name:@"打开花店弹幕机" tag:ShowBoard symbol:@"bubble.left.and.bubble.right.fill"];
  [self add:actions name:@"暂停动作" tag:Pause symbol:@"pause"];
- [self add:actions name:@"隐藏奶绿" tag:Hide symbol:@"eye.slash"];
- [self add:actions name:@"退出明前奶绿" tag:End symbol:@"power"];
- status=[NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
- status.button.image=[NSImage imageWithSystemSymbolName:@"leaf.fill" accessibilityDescription:@"明前奶绿"];
- if(!status.button.image)status.button.title=@"绿";
- status.button.toolTip=@"明前奶绿 · 单击摇头，双击鼓脸，按住拖动，右键选动作";
- status.menu=actions;
+ [self add:actions name:[@"隐藏" stringByAppendingString:character[@"shortName"]] tag:Hide symbol:@"eye.slash"];
+ [self add:actions name:[@"退出" stringByAppendingString:name] tag:End symbol:@"power"];
+ status.button.toolTip=[name stringByAppendingString:stage?@" · 单击挥手，双击比 V，按住拖动，右键选动作":@" · 单击摇头，双击鼓脸，按住拖动，右键选动作"];
 }
 -(void)menuNeedsUpdate:(NSMenu*)m{
  for(NSMenuItem *item in m.itemArray){
+  if(stage&&item.tag>=ArtStart){
+   item.state=stage->active()&&!stage->returning&&item.tag==ArtStart+stage->current;
+   continue;
+  }
   if(item.tag>=SceneStart&&item.tag<Tour){
    item.state=theatre.active()&&!theatre.closing()&&item.tag==SceneStart+int(theatre.frame.id);
    continue;
   }
   switch(item.tag){
-   case Tour:item.state=theatre.tour;break;
-   case StopScene:item.enabled=theatre.active();break;
+   case WearGlasses:item.state=stage&&stage->glasses;break;
+   case Tour:item.state=stage?stage->tour:theatre.tour;break;
+   case StopScene:item.enabled=stage?(stage->scene()||stage->tour):theatre.active();break;
    case AmbientScenes:item.state=mixScenes;break;
    case Occasional:item.state=daily.occasional;break;
    case Auto:item.state=!motion.constant&&!motion.calm;break;
@@ -162,7 +233,7 @@ static const int heights[]={196,280,392,518};
    case Pin:item.state=window.level==NSFloatingWindowLevel;break;
    case Pass:item.state=through;break;
    case Pause:item.title=motion.paused?@"继续动作":@"暂停动作";item.image=[NSImage imageWithSystemSymbolName:motion.paused?@"play":@"pause" accessibilityDescription:nil];break;
-   case Hide:item.title=window.isVisible?@"隐藏奶绿":@"显示奶绿";break;
+   case Hide:item.title=[(window.isVisible?@"隐藏":@"显示") stringByAppendingString:character[@"shortName"]];break;
    default:if(item.tag>=Small&&item.tag<=Huge)item.state=item.tag==Small+sizeIndex;break;
   }
  }
@@ -194,7 +265,7 @@ static const int heights[]={196,280,392,518};
 }
 -(void)syncPlayback {
  clockTime=CACurrentMediaTime();view.paused=motion.paused||!window.isVisible;
- view.preferredFramesPerSecond=motion.calm&&!hop.active&&!daily.active()&&!theatre.active()?30:60;
+ view.preferredFramesPerSecond=motion.calm&&!hop.active&&!daily.active()&&!theatre.active()&&!(stage&&stage->active())?30:60;
 }
 // Only cache a settled frame. Ignore an unavailable display at the next launch.
 -(void)savePlacement {
@@ -249,6 +320,7 @@ static const int heights[]={196,280,392,518};
  const double now=CACurrentMediaTime();
  if(lastClosingWave>0&&now-lastClosingWave<4)return;
  lastClosingWave=now;
+ if(stage){if(!stage->active())[self request:Once];return;}
  [self play:tea::Action::Wave];
 }
 // The board sends a fixed cue, never a message or a task. Don't interrupt
@@ -266,8 +338,13 @@ static const int heights[]={196,280,392,518};
  if(!nextReaction)return;
  if(now>nextReactionUntil||motion.paused||motion.calm||!window.isVisible||view.down||placing||
     NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion){nextReaction=nil;return;}
- if(openedMenu||hop.active||theatre.active()||daily.active()||release.remaining()>0||now-lastReaction<1.2)return;
+ if(openedMenu||(stage&&stage->active())||hop.active||theatre.active()||daily.active()||release.remaining()>0||now-lastReaction<1.2)return;
  NSString *cue=nextReaction;nextReaction=nil;lastReaction=now;
+ if(stage){
+   NSString *name=@{@"note":@"Read",@"paper":@"Read",@"message":@"Reply",@"smile":@"Giggle",
+     @"done":@"DoubleV",@"tea":@"Heart",@"sleep":@"Wake",@"pout":@"Nope",@"hello":@"Hello"}[cue]?:@"Curl";
+   [self request:ArtStart+[self artIndex:name]];return;
+ }
  if([cue isEqual:@"note"]||[cue isEqual:@"paper"]||[cue isEqual:@"message"]){
    motion.lastTap=motion.smileAt=-20;daily.resetDelay();
    theatre.deskCue([cue isEqual:@"message"]?Scene::Reply:Scene::Book);
@@ -297,6 +374,7 @@ static const int heights[]={196,280,392,518};
  [window orderFrontRegardless];[self syncPlayback];
 }
 -(void)showCompanion:(NSNotification*)note {
+ if(!character){[self openPicker:nil];return;}
  [NSApp unhideWithoutActivation];[window orderFrontRegardless];[self syncPlayback];
 }
 // Both menus use the pet's own preferences. Cross-process notifications
@@ -305,6 +383,8 @@ static const int heights[]={196,280,392,518};
  if(selftest)return;
  NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
  switch(tag){
+  case Picker:if(character)[prefs setObject:character[@"id"] forKey:gallery::selection];break;
+  case WearGlasses:[prefs setBool:luluGlasses forKey:@"luluGlasses"];break;
   case Auto:case Continuous:case Calm:[prefs setInteger:tag-Auto forKey:@"idleMode"];break;
   case Occasional:[prefs setBool:daily.occasional forKey:@"randomActions"];break;
   case AmbientScenes:[prefs setBool:mixScenes forKey:@"mixScenes"];break;
@@ -379,6 +459,20 @@ static const int heights[]={196,280,392,518};
  nextReaction=nil;
  motion.paused=false;
  if(!window.isVisible)[window orderFrontRegardless];
+ if(stage){
+   daily.resetDelay();
+   if(tag==Auto||tag==Continuous||tag==Calm){
+     stage->play(-1);motion.constant=tag==Continuous;motion.calm=tag==Calm;
+     [self storeOption:tag];
+   }else if(tag==StopScene)stage->play(-1);
+   else{
+     int n=tag==Tour?stage->dailyCount:tag==Smile?[self artIndex:@"Heart"]:tag==Once?[self artIndex:@"Hello"]:int(tag-ArtStart);
+     stage->play(n,tag==Tour);
+     if(n<stage->dailyCount)lastArt=n;
+     if(n>=stage->dailyCount&&n<stage->dailyCount+stage->sceneTotal){lastScene=n-stage->dailyCount;untilScene=3+daily.next()%2;}
+   }
+   [self syncPlayback];return;
+ }
  if(theatre.active()){
    afterScene=tag==StopScene?0:tag;
    theatre.cancel();[self syncPlayback];return;
@@ -412,9 +506,16 @@ static const int heights[]={196,280,392,518};
  [self syncPlayback];
 }
 -(void)choose:(NSMenuItem*)s{
- if((s.tag>=DailyStart&&s.tag<=ScrollPhone)||(s.tag>=SceneStart&&s.tag<=StopScene)||
+ if(s.tag==Picker){[self openPicker:nil];return;}
+ if((stage&&s.tag>=ArtStart)||(s.tag>=DailyStart&&s.tag<=ScrollPhone)||(s.tag>=SceneStart&&s.tag<=StopScene)||
     s.tag==Jump||(s.tag>=Once&&s.tag<=Calm)){[self request:s.tag];return;}
  switch(s.tag){
+  case WearGlasses:
+   if(!stage||!stage->supportsGlasses||![character[@"id"]isEqual:@"lulu"])return;
+   luluGlasses=!luluGlasses;
+   stage->glasses=luluGlasses;s.state=luluGlasses;
+   if(motion.paused)[view draw];
+   break;
   case Settings:case ShowBoard:[self openBoard:s.tag==Settings?BoardDestination::Settings:BoardDestination::Show];return;
   case Occasional:daily.occasional=!daily.occasional;if(daily.occasional)daily.wait=13.5;break;
   case AmbientScenes:
@@ -441,21 +542,48 @@ static const int heights[]={196,280,392,518};
  auto m=NSEvent.mouseLocation;auto f=window.frame;
  NSPoint p=NSMakePoint(m.x-f.origin.x,m.y-f.origin.y);
  BOOL button=[surface updatePointer:p time:CACurrentMediaTime() enabled:YES];
- BOOL skip=!button&&!renderer->hit(p.x/f.size.width,p.y/f.size.height);
+ NSRect body=view.frame;
+ BOOL skip=!button&&(!renderer||!NSPointInRect(p,body)||
+   !renderer->hit((p.x-NSMinX(body))/NSWidth(body),(p.y-NSMinY(body))/NSHeight(body)));
  if(window.ignoresMouseEvents!=skip)window.ignoresMouseEvents=skip;
 }
 -(void)mtkView:(MTKView*)v drawableSizeWillChange:(CGSize)size{}
+-(void)drawArt:(MTKView*)v timeStep:(double)dt x:(double)x y:(double)y{
+ bool reduced=NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion;
+ const bool freeIdle=!stage->active()&&!view.down&&!motion.calm&&!motion.constant&&daily.occasional&&!reduced;
+ if(dt>0&&freeIdle){
+   daily.wait-=dt;
+   if(daily.wait<=0){
+     bool scene=mixScenes&&--untilScene<=0;
+     int n=scene?stage->sceneTotal:stage->dailyCount;
+     int pick=daily.next()%n;
+     if(n>1&&pick==(scene?lastScene:lastArt))pick=(pick+1+daily.next()%(n-1))%n;
+     [self request:ArtStart+(scene?stage->dailyCount:0)+pick];
+   }
+ }
+ bool playing=stage->active();
+ swayTime+=dt;
+ double sway=motion.constant&&!playing?sin(swayTime*3.6):0;
+ stage->step(dt,motion.follow?x:0,motion.follow?y:0,sway,freeIdle&&window.isVisible&&!selecting&&!picker);
+ if(playing&&!stage->active()){daily.resetDelay();[self syncPlayback];}
+ auto draw=v.currentDrawable;if(!draw)return;
+ auto buffer=stage->render(draw.texture,draw);
+ if(selftest&&drawCount==0)finish(buffer);
+ drawCount++;
+}
 -(void)drawInMTKView:(MTKView*)v {
  @autoreleasepool{
   if(!renderer||placing)return;
   auto now=CACurrentMediaTime();double dt=now-clockTime;clockTime=now;
   [self deliverReaction:now];
   auto f=window.frame;auto m=NSEvent.mouseLocation;
-  double dx=m.x-NSMidX(f),dy=m.y-(NSMinY(f)+f.size.height*.711);
-  double limit=MAX(135.,f.size.height*.83);
+  auto eyes=[view gazeOrigin];
+  double dx=m.x-(NSMinX(f)+eyes.x),dy=m.y-(NSMinY(f)+eyes.y);
+  double limit=MAX(135.,NSHeight(view.frame)*.83);
   double q=std::sqrt(dx*dx+dy*dy+limit*limit);
   dt=std::clamp(dt,0.,.075);
   if(openedMenu||motion.paused)dt=0.;
+  if(stage){[self drawArt:v timeStep:dt x:dx/q y:dy/q];return;}
   motion.step(dt,dx/q,dy/q,daily.active()||hop.active||theatre.active());
   const bool active=hop.active;
   const bool idle=!daily.active();
@@ -495,27 +623,103 @@ static const int heights[]={196,280,392,518};
     if(!hop.active)[self syncPlayback];
   }
   id<CAMetalDrawable> draw=v.currentDrawable;if(!draw)return;
-  auto buffer=renderer->render(draw.texture,screenPose,draw,false,theatre.frame);
+  auto buffer=renderer->render(draw.texture,screenPose,draw,theatre.frame,dt);
   if(selftest&&drawCount==0){[buffer waitUntilCompleted];if(buffer.error){NSLog(@"%@",buffer.error);exit(2);}}
   drawCount++;
  }
 }
+-(void)adopt:(const std::shared_ptr<CharacterModel>&)ready record:(NSDictionary*)record {
+ BOOL paused=motion.paused;
+ [self cancelJump];
+ auto fresh=Animator{};
+ fresh.follow=motion.follow;fresh.calm=motion.calm;fresh.constant=motion.constant;fresh.paused=paused;
+ motion=fresh;screenPose=motion.pose;
+ daily.stop();daily.previous=-1;daily.wait=13.5;
+ release={};theatre={};afterScene=0;nextReaction=nil;lastGesture=Scene::None;
+ untilScene=3;lastScene=lastArt=-1;swayTime=0;
+ renderer=ready;stage=renderer->stage.get();character=record;
+ if(stage&&stage->supportsGlasses&&[record[@"id"]isEqual:@"lulu"])stage->glasses=luluGlasses;
+ [view fitCharacter];
+ window.title=record[@"name"];
+ [self makeMenu];
+ [window orderFrontRegardless];[self syncPlayback];
+ if(motion.paused)[view draw];
+}
+-(void)applyChoice:(NSDictionary*)record {
+ if(!picker||picker.selected<0||![picker.cards[picker.selected].record isEqual:record]||selecting)return;
+ if([record[@"id"]isEqual:character[@"id"]]){[picker close];return;}
+ selecting=YES;
+ CharacterPicker *panel=picker;
+ [panel stopPreview];
+ [previewWorker cancelAllOperations];
+ for(CharacterCard *tile in panel.cards)tile.enabled=NO;
+ panel.confirm.enabled=NO;panel.confirm.title=@"正在准备…";
+ auto device=view.device;NSString *root=resources;
+ [previewWorker addOperationWithBlock:^{
+   auto candidate=tea::prepare(root,record,device);
+   dispatch_async(dispatch_get_main_queue(),^{
+     if(self->picker!=panel)return; // Esc, close or a subsequent presentation.
+     self->selecting=NO;
+     if(!candidate){
+       for(CharacterCard *tile in panel.cards)tile.enabled=YES;
+       panel.confirm.enabled=YES;panel.confirm.title=@"重新加载";
+       NSAlert *error=[NSAlert new];
+       error.messageText=[@"无法载入" stringByAppendingString:record[@"name"]];
+       error.informativeText=self->character?@"已保留原来的桌宠。请检查角色资源是否完整。":@"请检查角色资源是否完整，或选择其他桌宠。";
+       [error beginSheetModalForWindow:panel completionHandler:nil];return;
+     }
+     [self adopt:candidate record:record];
+     [panel close];
+     [self storeOption:Picker];
+   });
+ }];
+}
+-(void)windowWillClose:(NSNotification*)n{
+ if(n.object!=picker)return;
+ [previewWorker cancelAllOperations];
+ [picker stopPreview];picker.react=nil;picker.applyChoice=nil;picker=nil;selecting=NO;
+ // Dismissing first run makes no choice. The menu bar can reopen it.
+}
+-(void)openPicker:(NSNotification*)note {
+ if([catalog[@"characters"]count]<2)return;
+ BOOL opening=!picker;
+ if(opening){
+   picker=[[CharacterPicker alloc]initWithIndex:catalog folder:[resources stringByAppendingPathComponent:@"Characters"] active:character[@"id"]];
+   picker.delegate=self;
+   __weak Companion *owner=self;
+   picker.applyChoice=^(NSDictionary *selected){[owner applyChoice:selected];};
+   gallery::connectReactions(picker,resources,view.device,previewWorker,luluGlasses);
+   [picker center];
+ }
+ if(!selftest){
+   [NSApp activateIgnoringOtherApps:YES];
+   [picker makeKeyAndOrderFront:nil];
+ }
+}
 -(BOOL)applicationShouldHandleReopen:(NSApplication*)app hasVisibleWindows:(BOOL)visible{
- [window orderFrontRegardless];[self syncPlayback];return YES;
+ [self showCompanion:nil];return YES;
 }
 -(void)applicationDidChangeScreenParameters:(NSNotification*)n{if(window){[self cancelJump];[self clamp];[self syncPlayback];}}
 -(void)applicationDidFinishLaunching:(NSNotification*)n{
  selftest=[NSProcessInfo.processInfo.arguments containsObject:@"--selftest"];
  auto dev=MTLCreateSystemDefaultDevice();
- NSString *dir=[NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"Nailv"];
- try{renderer=std::make_unique<Renderer>(dir,dev);}
- catch(const std::exception &e){
-  NSLog(@"Startup failed: %s",e.what());
-  if(!selftest){NSAlert *a=[NSAlert new];a.messageText=@"奶绿启动失败";a.informativeText=[NSString stringWithUTF8String:e.what()];[a runModal];}
-  exit(1);
- }
+ resources=NSBundle.mainBundle.resourcePath;
+ catalog=gallery::catalog([resources stringByAppendingPathComponent:@"Characters"])?:gallery::legacy();
+ previewWorker=[NSOperationQueue new];previewWorker.maxConcurrentOperationCount=1;
+ previewWorker.qualityOfService=NSQualityOfServiceUserInitiated;
+ NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
+ luluGlasses=!selftest&&[prefs boolForKey:@"luluGlasses"];
+ NSArray *argv=NSProcessInfo.processInfo.arguments;
+ BOOL first=!selftest&&[catalog[@"characters"]count]>1&&gallery::firstRun(
+    [prefs persistentDomainForName:NSBundle.mainBundle.bundleIdentifier],
+    [prefs persistentDomainForName:@"io.github.nailv-desktop.taskbubbles"],
+    [argv containsObject:@"--restore-placement"]);
+ // During the first upgrade from a single companion, present the picker
+ // once. Keep the existing character active if the window is dismissed.
+ BOOL introducePicker=!first&&!selftest&&[catalog[@"characters"]count]>1&&
+    ![prefs objectForKey:gallery::selection];
  window=[[NSPanel alloc] initWithContentRect:NSMakeRect(0,0,160,280) styleMask:NSWindowStyleMaskNonactivatingPanel|NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
- window.title=@"明前奶绿";window.opaque=NO;window.backgroundColor=NSColor.clearColor;
+ window.title=@"VDesk";window.opaque=NO;window.backgroundColor=NSColor.clearColor;
  window.level=NSFloatingWindowLevel;window.hasShadow=NO;window.hidesOnDeactivate=NO;
  window.releasedWhenClosed=NO;window.movableByWindowBackground=NO;window.animationBehavior=NSWindowAnimationBehaviorNone;
  window.collectionBehavior=NSWindowCollectionBehaviorCanJoinAllSpaces|NSWindowCollectionBehaviorFullScreenAuxiliary|NSWindowCollectionBehaviorIgnoresCycle|NSWindowCollectionBehaviorStationary;
@@ -527,14 +731,31 @@ static const int heights[]={196,280,392,518};
  PetShortcut *chat=[[PetShortcut alloc]initWithSymbol:@"ellipsis.bubble" label:@"对话 · 奶绿小管家" target:self action:@selector(openChat:)];
  PetShortcut *calendar=[[PetShortcut alloc]initWithSymbol:@"calendar" label:@"花店日历" target:self action:@selector(openCalendar:)];
  surface=[[PetSurface alloc]initWithCharacter:view chat:chat calendar:calendar];
- window.contentView=surface;[self resize:1 atHome:YES];[self restorePlacement];[self makeMenu];
+ window.contentView=surface;[self resize:1 atHome:YES];[self restorePlacement];
  if(selftest)window.alphaValue=.05;
- [window orderFrontRegardless];view.delegate=self;[self syncPlayback];
- daily.state=arc4random()|1u;motion.lastTap=.8;
- untilScene=3;lastScene=-1;
+ view.paused=YES;view.delegate=self;
+ daily.state=arc4random()|1u;
+ if(first)[self makeMenu];
+ else{
+   NSString *saved=selftest?nil:[prefs stringForKey:gallery::selection];
+   auto fallback=gallery::entry(catalog[@"characters"],catalog[@"defaultCharacter"]);
+   auto record=gallery::entry(catalog[@"characters"],saved)?:fallback;
+   auto ready=tea::prepare(resources,record,dev);
+   if(!ready&&record!=fallback){record=fallback;ready=tea::prepare(resources,record,dev);}
+   if(!ready){
+     if(!selftest){NSAlert *a=[NSAlert new];a.messageText=@"无法载入桌宠，请检查应用是否完整。";[a runModal];}
+     exit(1);
+   }
+   [self adopt:ready record:record];motion.lastTap=.8;
+   if([catalog[@"characters"]count]>1&&![saved isEqual:character[@"id"]])[self storeOption:Picker];
+ }
  if(!selftest){
    [NSUserDefaults.standardUserDefaults registerDefaults:@{@"keepOnTop":@YES,@"followPointer":@YES,@"randomActions":@YES}];
    [self loadOptions:nil];
+   [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(openPicker:)
+     name:@"io.github.nailv-desktop.teatime.choose" object:@"io.github.nailv-desktop.taskbubbles"
+     suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
+   if(first||introducePicker||[argv containsObject:@"--choose-character"])dispatch_async(dispatch_get_main_queue(),^{[self openPicker:nil];});
    [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(loadOptions:)
      name:@"io.github.nailv-desktop.teatime.reload" object:@"io.github.nailv-desktop.taskbubbles"
      suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
@@ -694,9 +915,11 @@ static const int heights[]={196,280,392,518};
 }
 -(void)applicationWillTerminate:(NSNotification*)n{
  [NSDistributedNotificationCenter.defaultCenter removeObserver:self];
+ [previewWorker cancelAllOperations];
  [hitTimer invalidate];view.paused=YES;[NSStatusBar.systemStatusBar removeStatusItem:status];
 }
 @end
+#if !defined(VDESK_SWITCH_TEST) && !defined(VDESK_ACTION_REVIEW)
 int main(int argc,char**argv) {
  @autoreleasepool{
    NSApplication *app=[NSApplication sharedApplication];
@@ -706,3 +929,4 @@ int main(int argc,char**argv) {
  }
  return 0;
 }
+#endif

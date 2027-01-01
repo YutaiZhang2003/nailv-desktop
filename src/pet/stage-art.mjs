@@ -104,15 +104,46 @@ sprite('Market',-424,-1330,848,1350,()=>{
  for(let i=0;i<4;i++){const x=-23+105*i;box(x,-1149,81,48,14,'#da8451',null);box(x+6,-1145,65,14,7,'#ffe69e',null)}
  box(-405,-62,810,79,20,v(-61,16,'#ced9cb','#768495'),ink,8)
 })
-sprite('Rack',-111,-454,222,478,()=>{
- for(let i of [-1,1])at(54*i,-177,i*.085,.84,()=>{
-  line('M0 0V-196Q0 -233 29 -228Q57 -227 57 -193',ink,24)
-  line('M0 0V-196Q0 -233 29 -228Q57 -227 57 -193',i>0?'#f3bb67':'#e99793',14)
-  draw('M-31 -153 L0 21 L32 -153 Q17 -133 0 -160 Q-16 -133 -31 -153Z',i>0?'#f6da85':'#e87271')
+// A three-place stand, open towards the pavement. The clear umbrella
+// is the articulated prop in the last bay. No painted copy is left
+// when the customer pulls it through the two fingers of the bracket.
+const enamel=(l,r)=>h(l,r,'#254456','#478886','#9ccebb','#54918c','#336368','#243f53')
+const steel=(l,r)=>h(l,r,'#4b6274','#f4fff4','#aac8cd','#617c8d')
+function parkedUmbrella(x,lean,size,base,light,shade){
+ at(x,-19,lean,size,()=>{
+   const hook='M0 -304 V-372 C0 -413 45 -413 45 -375'
+   line('M0 -18V-341',ink,11);line('M0 -18V-341',steel(-4,4),6)
+   line(hook,ink,20);line(hook,base,13)
+   line('M-3 -355V-374Q-2 -394 14 -396',light,3.6)
+   line('M45 -380V-375',ink,19);line('M45 -380V-375',light,11)
+   box(-9,-357,18,13,3,brass(-9,9),ink,3.5)
+   const fabric='M-21 -321 Q-14 -316 -9 -325 L-1 -318 L8 -329 L15 -320 L23 -324 Q22 -185 4 -20 H-4 Q-21 -153 -21 -321Z'
+   draw(fabric,h(-22,22,shade,base,light,base,shade),ink,4.5)
+   inside(fabric,()=>{
+     fill('M-7 -326Q-4 -202 0 -17L3 -325Z',shade+'88')
+     line('M14 -322 Q14 -163 2 -23 M-11 -312 Q-15 -222 -3 -93',shade,2.7)
+     line('M-16 -299L-15 -257M6 -310Q8 -215 4 -172',light,2.8)
+   })
+   box(-21,-210,42,21,5,base,ink,3.5)
+   line('M-16 -205H10',light,2.6);oval(9,-199,4.5,4.5,gold,ink,2)
+   box(-6,-33,12,23,4,steel(-6,6),ink,3.5)
  })
- box(-90,-296,180,302,26,h(-85,87,'#36506a','#9cbdc2','#6489a7','#405669'),ink,7)
- box(-99,-300,198,40,14,'#d0eeee',ink,6)
- for(let i=-2;i<=2;i++)box(36*i-7,-225,14,178,7,'#304462',null)
+}
+sprite('Rack',-111,-454,222,478,()=>{
+ oval(0,4,109,14,'#19365646',null)
+ for(const x of [-74,74])box(x-13,-14,26,24,5,'#354152',ink,4)
+ box(-95,-57,190,45,12,enamel(-95,95),ink,5)
+ box(-92,-54,184,33,11,'#193949','#b2d6ca',3)
+ for(const x of [-60,0,60]){
+   oval(x,-34,24,7,'#517884','#203549',2)
+   line('M'+(x-16)+' -34q9 -5 19 -4','#a7d7d7',2.5)
+ }
+ for(const x of [-89,89])box(x-6,-232,12,203,5,steel(x-6,x+6),ink,4)
+ box(-97,-244,194,29,9,enamel(-97,97),ink,5)
+ line('M-90 -237H89','#e0f6d9',3)
+ for(const x of [-60,0,60])oval(x,-223,28,10,'#173d50','#8eb9ad',3)
+ parkedUmbrella(-60,-.046,1.032,'#ce585b','#ffb49c','#8a3f54')
+ parkedUmbrella(0,-.015,.933,'#e69638','#fff0ae','#a85531')
 })
 sprite('Shaft',-12,-852,24,868,()=>{
  box(-7,-843,14,850,5,h(-7,7,'#668693','#dceff3','#7894a3'),'#323446',4)
@@ -134,11 +165,29 @@ sprite('Crook',-21,27,114,87,()=>{
  box(-13,31,26,13,3,mint,ink,3.8)
 })
 sprite('Folded',-63,-29,126,565,()=>{
- box(-9,-23,18,70,9,cream,'#37516b',5)
- draw('M-2 6 Q23 155 48 506 L13 478 L3 519 L-35 498 L-47 507 Q-28 183 -2 6Z',h(-45,43,'#b4e4f9c9','#e8ffffd0','#85bdd9ac','#f0fcffee'),'#345a71',5)
- line('M-2 33 L13 475 M-3 50 L-26 499','#6093ac',4)
- line('M-8 107 L-31 445 M14 184 L30 453','#eaffff',4)
- box(-38,321,76,36,9,'#c7f6fd','#335b81',4);oval(11,339,7,7,gold,ink,3)
+ // Through the folded vinyl the far ribs are fainter than the edge
+ // nearest the viewer. Leave the steel tube visible under both.
+ const pvc='M-2 5 Q23 155 48 506 Q32 494 13 478 L3 519 Q-13 500 -35 498 L-47 507 Q-28 183 -2 5Z'
+ draw(pvc,h(-45,43,'#8bc4dfbc','#ecffffc9','#83bddb87','#e3ffffcf'),'#345a71',5)
+ inside(pvc,()=>{
+   fill('M-1 17 Q-17 302 -37 499 L-7 486 L9 509Z','#4d90b94d')
+   fill('M4 117 Q7 310 17 475 L37 489Z','#fffefca0')
+   line('M1 29 L31 489 M-1 68 L-12 502','#3d709585',3.7)
+   line('M-2 33 L13 478 M-3 50 L-35 498','#4f829e',4)
+   line('M0 62 L7 461 M-7 113L-17 298 M-23 379 L-31 474','#eeffff',4)
+   fill('M-48 358H44L30 371L5 366L-40 390Z','#264d7d38')
+   line('M-37 377L-14 361M8 315L22 291 M-13 305L4 320','#4394a994',3.6)
+   line('M24 407L30 462 M-17 431L-20 457 M-10 175L-5 116','#ffffffec',6)
+   for(const [x,y] of [[-23,394],[22,276],[-13,241],[31,440]]){
+     oval(x,y,3.3,6,'#cdf9ffae','#659aac',1.5);oval(x-1,y-2,1.4,2.3,'white',null)
+   }
+ })
+ for(const [x,y] of [[-46,506],[-35,498],[3,519],[13,478],[47,505]])
+   oval(x,y,4.4,5.2,cream,'#355779',2.8)
+ box(-38,321,76,36,9,h(-39,39,'#7dabc3','#c7f6fd','#ecffff','#9bc9dd'),'#335b81',4)
+ line('M-27 326H27','#f9ffff',3)
+ draw('M-34 327 H15 Q27 339 15 351 H-34Z','#b6e7ee','#4e819b',2.5)
+ oval(11,339,7,7,brass(4,18),ink,3)
 })
 sprite('Dome',-418,-53,836,447,()=>{
  const cap='M-397 340 C-368 122 -189 -3 0 0 C190 -3 368 122 397 340 Q315 292 218 354 Q110 310 0 370 Q-107 309 -218 354 Q-312 295 -397 340Z'
@@ -155,7 +204,6 @@ sprite('Dome',-418,-53,836,447,()=>{
  for(let x of [-218,0,218]){let p='M0 0 Q'+(.87*x)+' 33 '+x+' '+(x===0?369:353);line(p,'#3c6c8d',5);line(p,'#ebffff',2)}
  line('M-396 339 Q-312 295 -218 354 Q-107 309 0 370 Q110 310 218 354 Q315 292 396 340','#f7ffff',5)
  for(let i=-2;i<=2;i++)oval([-397,-218,0,218,397][i+2],370-Math.abs(i)*15,9,13,cream,'#325369',4)
- box(-13,-40,26,53,9,v(-30,8,cream,'#c4ddeb'),'#355779',5)
 })
 
 // The florist's window, foliage and a brass-trimmed enamel can.
@@ -493,10 +541,17 @@ sprite('Rocket',-108,-393,216,414,()=>{
  }
 })
 sprite('Lighter',-130,-46,186,91,()=>{
- draw('M34 21 Q49 13 44 -14 L-51 -26 Q-59 -17 -49 11Z',h(-52,36,'#bc442d','#f67445','#ffb14b','#943438'),ink,5)
- box(-116,-18,79,23,5,h(-112,-35,'#3b3541','#93878c','#4d444a'),ink,4)
- box(-55,-25,21,43,5,brass(-55,-31),ink,3)
- line('M-108 -11 L-102 -11 M-93 -11 L-87 -11','#201f28',4)
+ // Slim enough to close a hand around. The moving key seats in the
+ // brass collar. The barrel and its flame share a centre at (-110,-4).
+ box(-114,-11,70,14,4,v(-11,3,'#564453','#bfb1a5','#756271','#392d3b'),ink,3)
+ line('M-108 -6v4 M-101 -6v4','#362839',2.6)
+ draw('M-46 -14 L31 -11 C43 -11 44 10 32 12 L-46 14 Z',
+      v(-14,14,'#a53231','#ff915b','#ef5942','#993039'),ink,3.2)
+ line('M25 -7L32 -6','#ffdc90',2.4)
+ line('M-26 -13L-17 -12 M-26 13L-17 12','#922f32',3.5)
+ box(-51,-13,8,19,2,brass(-51,-43),ink,2.5)
+ box(-45,-16,8,31,2,brass(-45,-37),ink,2.5)
+ line('M33 -10 Q40 -2 34 10','#ffce79',2.8)
 })
 sprite('Flame',-39,-91,78,105,()=>{
  glow(0,-33,38,'#ff922ca9')
@@ -936,26 +991,19 @@ sprite('Burst',-93,-93,186,186,()=>{
    draw('M0 -41L-8 -78Q1 -88 9 -79Z',i%3===0?mint:gold,ink,4)
  })
 })
-// Pointing at the three bubbles in the daily gesture.
+// Same wrist as Sweep and Cheek. A three-quarter palm with a long
+// index, three descending folded fingertips and the thumb across them.
 for(let side of [0,1]){
- sprite('Point'+side,-77,-155,154,184,()=>at(0,0,0,side?-1:1,()=>{
-  const skin=h(-45,54,'#f1b7a6','#fff2e6','#ffded0','#e9a38f'),edge='#60373a',crease='#be7368'
-  const contour='M-20 14Q-25 -8 -38 -40L-51 -77Q-53 -95 -35 -91 Q-33 -108 -15 -101Q-9 -117 7 -105L13 -136Q18 -152 32 -140L35 -68 Q64 -70 57 -44L24 -4L18 14Z'
-  draw(contour,skin,edge,5)
-  inside(contour,()=>{
-    fill('M-53 -75Q-13 -3 53 -42L13 17H-53Z','#dc756533')
-    line('M-27 -11Q-4 -2 27 -18',crease,2.7)
-  })
-  for(let j=0;j<3;j++){
-    at(-40+j*20,-84-[0,10,14][j],-.13,1,()=>{
-      line('M-9 7 L-8 24Q1 35 9 23L10 5',crease,3.4)
-      oval(-2,12,6,8,'#fff7ecaa',null)
-    })
-  }
-  draw('M42 -68 Q32 -80 2 -62 Q-9 -51 4 -40 Q14 -35 24 -44 L33 -35',skin,edge,4)
-  oval(8,-53,6,7,'#fff6f1',null)
-  line('M7 -103L11 -79',crease,3.2)
- },1))
+ sprite('Point'+side,-77,-155,154,184,()=>at(0,0,0,side?-2:2,()=>{
+  skin('M-14 11 Q-13 3 -18 -6 C-22 -13 -24 -23 -23 -30 Q-23 -38 -15 -36 Q-14 -44 -6 -41 Q-3 -49 4 -44 L6 -64 C7 -75 17 -75 17 -66 L16 -40 Q16 -33 19 -32 C27 -31 27 -23 24 -17 Q22 -11 17 -6 Q13 -1 14 11Z',
+       'M10 -64L9 -51 M-19 -19Q-18 -13 -15 -11 M7 -10Q12 -13 13 -16',
+       'M4 -44L5 -34 M-15 -36L-13 -24Q-11 -19 -7 -22Q-6 -23 -6 -26L-6 -41 M-22 -27Q-21 -18 -16 -21L-14 -24',
+       'M8 -55L12 -54 M8 -40L12 -41 M-20 -30L-17 -30 M-12 -34L-9 -34 M-3 -38L1 -38',
+       [[-18,-25,-.21],[-10,-27,-.15],[-1,-31,.18]])
+  fill('M21 -30 Q12 -35 0 -29 C-8 -25 0 -17 8 -22 Q18 -14 12 -6 Q18 -9 23 -19Z','#da806764')
+  draw('M22 -29 C19 -34 10 -33 1 -29 C-6 -26 -3 -19 4 -21 L10 -23 Q14 -17 13 -14',h(-4,19,'#ffd5c6','#fff3e7','#ffe0cc'),skinEdge,2.45)
+  line('M1 -26L4 -27 M16 -29L19 -28','#fffdf5',1.7)
+ },2))
 }
 
 // Right hand seen from the back, thumb at screen left. The thumb
@@ -1011,30 +1059,47 @@ sprite('RainGrip',-57,-47,100,114,()=>{
 for(const round of [false,true])sprite(round?'Clasp':'Cradle',-55,-66,113,168,()=>{
  const skin=h(-47,46,'#db907f','#ffddd0','#fff5e9','#ffe8d9','#efa997'),edge='#552f30',crease='#c37667'
  const d=round?
-   'M-22 94 C-19 66 -33 45 -39 25 C-46 2 -45 -21 -37 -34 Q-27 -53 6 -49 Q30 -48 30 -32 Q29 -28 25 -26 C44 -22 43 -8 34 -3 Q42 9 31 16 Q32 31 16 35 Q8 51 19 93Z':
+   'M-22 94 C-19 66 -33 45 -39 25 C-46 2 -45 -21 -37 -34 Q-28 -50 -9 -49 C3 -49 18 -48 26 -45 C36 -42 39 -32 31 -26 C43 -22 44 -10 35 -4 Q43 8 31 16 Q32 31 16 35 Q8 51 19 93Z':
    'M-20 94 Q-20 70 -32 43 C-46 17 -45 -6 -34 -22 Q-28 -34 -7 -45 Q10 -50 12 -41 Q14 -35 9 -31 L20 -34 Q36 -38 36 -25 Q36 -19 28 -15 C47 -20 50 -3 36 3 Q43 12 34 19 C15 31 2 30 10 58 L22 92Z'
  fill(d,skin)
  inside(d,()=>{
    fill('M-48 1 Q-19 36 18 24 L30 75 L-31 67Z','#ef968350')
    fill('M-30 72Q-1 49 33 69L31 96H-29Z','#ba62575e')
-   line(round?'M27 -27Q9 -34 -9 -29M36 -4Q20 -10 0 -7 M33 15 Q13 10 0 13':'M10 -31Q-4 -28 -18 -14 M28 -15Q6 -8 -7 1 M36 3Q9 9 0 18',crease,3.2)
-   line(round?'M-24 -38Q-8 -44 13 -39 M-9 -19L10 -20M4 2H20 M9 20L20 22':'M-28 -20L-15 -31 M-6 -18L4 -23M2 -2L15 -7 M8 13L15 9','#fffdf8cc',4)
-   line('M-18 44Q-10 51 -4 51','#d68a7c',2)
-   for(const [x,y] of round?[[19,-39],[29,-16],[26,5],[20,23]]:[[3,-39],[26,-26],[34,-6],[30,11]]){
-      at(x,y,round?.05:-.36,1,()=>{oval(0,0,6,4,'#ffdcd8','#d98677',1);line('M-2 -2H2','#fff6ea',1.7)})
+   if(round){
+     // Round the knuckles into the foam. The distal ends of the fingers
+     // turn away from us, leaving only a narrow view of the nails.
+     fill('M10 -51 H45 V40 H10Z',h(10,42,'#c5756200','#b4625255'))
+     fill('M-23 -23 Q-14 -34 6 -34 Q24 -34 38 -27 Q4 -31 -23 -23 M-15 0 Q-3 -14 36 -7 L39 -3 Q5 -9 -15 0 M-10 17 Q10 6 32 13 L33 18 Q18 11 -10 17','#be564034')
+     fill('M-10 -28 Q8 -34 32 -26 Q17 -29 -10 -28 M-5 -6 Q15 -11 36 -4 Q16 -7 -5 -6 M0 14 Q11 9 32 16 Q11 13 0 14','#b8655c')
+     line('M32 -26Q24 -29 11 -29 M36 -4Q24 -8 12 -7 M32 16Q20 12 11 13',crease,2.35)
+     line('M-22 -38Q-18 -42 -11 -41 M-15 -16L-8 -17 M-7 3H-3','#fffdf892',2.8)
+     line('M-18 44Q-10 51 -4 51','#d68a7c',2)
+     for(const [x,y,r,k] of [[27,-36,.22,.95],[32,-15,.07,1],[29,6,-.07,.93],[21,23,-.32,.83]]){
+       at(x,y,r,k,()=>draw('M-4 -1Q-4 -5 1 -5Q5 -5 5 0Q5 5 1 5Q-4 5 -4 -1Z',h(-4,5,'#fff4ea','#f1b9a7'),'#cc86789a',1.05))
+     }
+   }else{
+     line('M10 -31Q-4 -28 -18 -14 M28 -15Q6 -8 -7 1 M36 3Q9 9 0 18',crease,3.2)
+     line('M-28 -20L-15 -31 M-6 -18L4 -23M2 -2L15 -7 M8 13L15 9','#fffdf8cc',4)
+     line('M-18 44Q-10 51 -4 51','#d68a7c',2)
+     for(const [x,y] of [[3,-39],[26,-26],[34,-6],[30,11]]){
+       at(x,y,-.36,1,()=>{oval(0,0,6,4,'#ffdcd8','#d98677',1);line('M-2 -2H2','#fff6ea',1.7)})
+     }
    }
  })
  line(d,edge,4)
- if(round)draw('M-39 -16 Q-40 -32 -25 -36 L-9 -40 Q9 -40 6 -29 Q4 -23 -14 -20 Q-11 -4 -22 2',v(-37,5,'#fff1e7','#ffcbb9','#e99880'),edge,3.5)
 })
 
 
 // Daily poses are drawn at their actual size on the character's stage.
 // The heel is embedded in the rib knit. Preserve space between the
 // fingers for bending and for the opposite thumb on the upturned palm.
-const hands=[]
-function hand(name,x,y,w,h,fn){hands.push({name,x,y,w,h,fn,density:2.4})}
+const insets=[]
+function hand(name,x,y,w,h,fn){insets.push({name,x,y,w,h,fn,density:2.4})}
 const skinEdge='#522c2b',foldInk='#b4645d'
+function nail(){
+ draw('M-2.7 2.8Q-3.6 -4.4 .1 -4Q3.5 -4 2.7 2.4Q.5 4.6 -2.7 2.8Z',v(-4,4,'#fff9ef','#ffd2cb'),'#cf897b',.9)
+ line('M-1.3 -.4Q-1.6 -2 0 -2.2','#fffdf5',1.15)
+}
 function skin(d,shine,creases,detail,nails=[]){
  fill(d,h(-26,26,'#da8879','#ffcdbb','#ffede1','#fff5ea','#f4ae98'))
  inside(d,()=>{
@@ -1043,22 +1108,14 @@ function skin(d,shine,creases,detail,nails=[]){
    if(shine)line(shine,'#fffcf2df',2.6)
    if(creases)line(creases,foldInk,1.7)
    if(detail)line(detail,'#e6a391',1.2)
-   for(const [x,y,r] of nails)at(x,y,r,1,()=>{
-     draw('M-2.7 2.8Q-3.6 -4.4 .1 -4Q3.5 -4 2.7 2.4Q.5 4.6 -2.7 2.8Z',v(-4,4,'#fff9ef','#ffd2cb'),'#cf897b',.9)
-     line('M-1.3 -.4Q-1.6 -2 0 -2.2','#fffdf5',1.15)
-   })
+   for(const [x,y,r] of nails)at(x,y,r,1,nail)
  })
  line(d,skinEdge,2.9)
 }
 hand('Sweep',-38,-85,76,101,()=>{
- // Two fingertips pick up the lock. Fold the ring and little finger
- // independently over the thumb side of the palm.
- draw('M-9 -8Q-25 -16 -27 -33C-28 -39 -25 -45 -20 -44Q-15 -43 -14 -35L-5 -28Z',h(-28,-7,'#d27f6c','#ffdbc5'),skinEdge,2.4)
- skin('M-14 11 C-12 -8 -21 -15 -21 -33 Q-20 -41 -17 -51 L-13 -67 Q-11 -75 -6 -74 Q-1 -73 -3 -66 L-6 -46 L4 -74 C7 -81 15 -79 14 -72 L7 -44 Q13 -53 20 -47 Q25 -44 21 -35 C27 -36 30 -31 26 -23 Q24 -17 18 -11 Q13 -6 13 11Z',
-      'M-12 -62L-14 -53M8 -67L3 -52M9 -39L15 -42M18 -29L21 -29M-10 -30L-8 -23',
-      'M-6 -46L-8 -38 M7 -44Q3 -39 3 -32 M21 -35Q15 -35 13 -26',
-      'M-14 -53L-10 -52 M1 -56L6 -55 M9 -39L11 -37 M15 -21L20 -23 M-2 -19L1 -25',
-      [[-8,-68,.19],[9,-72,.29],[15,-42,.78],[22,-30,.75]])
+ // Keep the heel and knuckle arch continuous behind the moving fingers.
+ skin('M-14 3 C-13 -5 -22 -15 -21 -34 Q-20 -42 -9 -42 Q7 -45 15 -34 C23 -30 24 -18 16 -9 Q12 -2 13 3 C13 18 -14 18 -14 3Z',
+      'M-10 -30L-8 -23',null,'M-2 -17L1 -23')
 })
 hand('Cheek',-39,-82,78,98,()=>{
  // Narrow three-quarter view, fingers curved around the cheek.
@@ -1070,40 +1127,241 @@ hand('Cheek',-39,-82,78,98,()=>{
       [[-20,-60,-.18],[-5,-68,0],[11,-60,.19],[22,-41,.38]])
 })
 hand('ScrollThumb',-19,-52,42,65,()=>{
- skin('M-11 7Q-15 -8 -11 -20L-4 -39C0 -50 11 -50 12 -40Q12 -35 7 -26L4 -9L10 8Z',
-       'M-6 -22L-2 -32','M-7 -19L-2 -17',null)
+ const thumb='M-11 7 Q-15 -6 -10 -21 L-5 -39 C-2 -50 10 -49 11 -40 Q12 -35 7 -25 L4 -8 L9 8Z'
+ draw(thumb,grad(-12,-20,8,-31,'#c87664','#e59986','#ffcaba','#ffddcf'),skinEdge,2.45)
+ line('M-7 -23Q-4 -21 1 -21','#b46053aa',1.45)
+ line('M4 -40 Q6 -37 4 -33','#fff4eac6',1.85)
 })
 hand('PhoneHold',-44,-42,91,111,()=>{
- // Rear of the phone faces the viewer. The little finger braces
- // the bottom corner while the index sits higher on the far edge.
- skin('M-30 63Q-27 43 -31 23Q-34 6 -29 -5Q-24 -12 -17 -16L9 -31 C17 -35 22 -27 16 -22L-1 -9 L24 -18 C32 -21 36 -13 30 -8L6 3L27 -1 C35 -2 36 7 29 10L7 16L20 17 C28 18 26 27 20 28L3 32 Q-4 35 -3 61Z',
-      'M-24 -4L-12 -13M-5 -2L13 -10M1 10L15 6M2 23L11 22M-22 14L-19 8',
-      'M-1 -9L-15 -1 M6 3L-11 11 M7 16L-8 20',
-      'M-23 -5L-20 -2 M-13 11L-10 14 M-12 23L-8 26M0 -7L2 -5M7 4L8 6',
-      [[12,-26,.99],[26,-13,1.15],[28,5,1.29],[19,23,1.61]])
+ // Seen over the back of the phone. The index turns over the edge
+ // first, the middle and ring fingers settle against each other and
+ // the little finger curves back into the heel.
+ const index='M-31 65 C-27 42 -38 26 -31 7 Q-29 -3 -23 -9 L-11 -19 Q-6 -23 3 -26.5 C9 -29.4 13.7 -26.4 12 -22.2 Q11 -19.3 5 -16.4'
+ const middle=' Q14 -20.5 20 -18 C25.2 -16 25.2 -11.1 20 -9 Q18 -8 13 -7.3'
+ const ring=' Q22 -8.8 22 -.9 C21.7 3.3 15.2 5.2 8.1 6.8'
+ const little=' Q18 5.9 14.6 13 Q12.8 17.6 4 21.9 C-4 25.6 -6.1 30 -3.2 45.2 L-2 65Z'
+ const back=index+middle+ring+little
+ fill(back,grad(-36,28,3,-13,'#e8ab9a','#ffd6c8','#ffe9df','#fff1e8'))
+ inside(back,()=>{
+   // Round the palm into the cuff with a soft shadow on its ulnar side.
+   fill(back,grad(-13,9,-6,27,'#d26e5900','#df836d19','#bc66594d'))
+   fill(back,grad(6,4,28,1,'#ffb09900','#efa68b29','#ef997e61'))
+   fill('M-33 23 Q-34 7 -23 -4 C-24 6 -25 11 -27 23Z','#ffefe27a')
+   fill('M-14 0 Q-4 -9 9 -22 L12 -19 L5 -16Z M-11 6 Q4 -1 22 -11 L22 -7Z M-11 13 Q7 7 21 -.5 L20 4Z','#d6806844')
+   // Taper the interdigital creases towards the knuckles. Keep the
+   // gaps narrow enough for the adjacent pads to read as one grip.
+   fill('M5 -17.6 Q-8 -10 -17 -1.5 Q-9 -7.2 5.5 -15.3Z M14 -8.6 Q1 -3.5 -14 5 Q-2 -.4 13.4 -6.3Z M9 5.5 Q-4 9 -12 13.4 Q-4 10.8 8.8 7.9Z','#9d4c44ec')
+   line('M-24 2Q-22 -2 -19 -4 M-20 10L-18 9 M-8 -17L-5 -19 M3 -11L7 -12.5','#fffaf3cf',1.8)
+   line('M-8 -15L-7 -13 M1 -9L2 -7.5 M.5 1L1 2.4 M-4 12L-3.6 13.2','#c9736275',1.05)
+   // Just the visible foreshortened crescent of each nail.
+   for(const [x,y,r,s] of [[7,-23,-.52,1],[19,-13.8,-.18,1.05],[17,-1.8,-.23,.98],[10.4,11.9,-.48,.86]]){
+     at(x,y,r,s,()=>{
+       draw('M-3 .5 Q-2.8 -2.3 1 -2 Q3.8 -1.5 3 .9 Q.7 2.5 -3 .5Z','#fff4eb','#e9aa99',.69)
+     })
+   }
+ })
+ line(back,skinEdge,2.45)
 })
+
+// Each digit shares the wrist origin and the open hand's colour ramp.
+// Feather just the join so two overlapping fingers keep separate outlines.
+hand('BrushThumb',-32,-52,29,52,()=>{
+ draw('M-8 -6Q-24 -13 -28 -32C-30 -41 -27 -49 -22 -47Q-19 -46 -18 -39L-8 -29Z',h(-28,-7,'#d27f6c','#ffdbc5'),skinEdge,2.4)
+})
+function digit(name,x,y,w,base,d,shine,crease){
+ hand(name,x,y,w,base-y,()=>{
+   skin(d,shine,null,crease)
+   inside(d,()=>fill(d,v(y+2,y+13,'#e5867380','#ffc1ab00')))
+   c.globalCompositeOperation='destination-in'
+   c.fillStyle=v(base-17,base-8,'#000','#0000')
+   c.fillRect(x,y,w,base-y)
+ })
+}
+digit('BrushIndex',-25,-76,24,-23,
+ 'M-21 -28 Q-22 -50 -16 -66 C-13 -74 -5 -73 -6 -65 L-9 -44 L-8 -27Z',
+ 'M-15 -60Q-18 -50 -17 -44','M-16 -52L-13 -51')
+digit('BrushMiddle',-13,-84,26,-23,
+ 'M-10 -26 L-9 -44 Q-8 -62 -3 -75 C-1 -81 9 -80 8 -72 L3 -44 L0 -26Z',
+ 'M0 -65L-4 -50','M-5 -55L0 -54')
+digit('BrushRing',-4,-74,30,-18,
+ 'M-1 -22 L3 -44 L12 -66 C15 -73 23 -70 22 -63 L15 -35 L10 -22Z',
+ 'M14 -58L10 -44','M9 -49L13 -48')
+digit('BrushLittle',6,-57,30,-10,
+ 'M10 -16 L15 -35 L23 -49 C27 -56 34 -51 32 -45 C28 -32 23 -17 18 -12Z',
+ 'M25 -42L21 -34','M19 -33L22 -32')
+hand('BrushNail',-5,-6,10,12,nail)
+
+// Looking down the white cotton sleeve. The turning edge, inside shade
+// and wrist share a centre. The fingers pass in front independently.
+hand('BrushRim',-30,-30,60,60,()=>{
+ const rim='M-26 0 C-26 -16 -15 -25 0 -25 C15 -25 26 -15 26 0 C26 15 16 25 0 25 C-16 25 -26 15 -26 0Z'
+ draw(rim,grad(-5,-25,6,24,'#a49bad','#ece8ed','#fffdfa','#d6cfda'),'#523e49',2.6)
+ inside(rim,()=>{
+   for(let i=0;i<26;i++)at(0,0,i*PI/13,1,()=>{
+     line('M0 -28Q-1 -23 1 -17','#84778982',1.3)
+     line('M2 -28Q1 -23 3 -17','#ffffffb5',1.25)
+   })
+   oval(0,-1,20.7,19.5,v(-20,18,'#645363','#9d8a93','#c7a69d'),'#655160',1.7)
+   line('M-15 16Q0 25 15 16','#fffbf6a6',1.8)
+ })
+})
+hand('BrushBand',-30,-4,60,25,()=>{
+ const band='M-26 -3 L-24 11 Q-24 16 -18 16 H18 Q24 16 24 11 L26 -3Z'
+ draw(band,h(-26,26,'#a29aaa','#e2dce3','#faf6f5','#dcd8e1','#a199ac'),'#503c46',2.5)
+ inside(band,()=>{
+   for(let i=-4;i<=4;i++){
+     line('M'+(i*5.6)+' -4L'+(i*5.2)+' 16','#88788380',1.15)
+     line('M'+(i*5.6+1.4)+' -4L'+(i*5.2+1.4)+' 16','#fffefaa0',1.4)
+   }
+   fill(band,v(2,17,'#603f4700','#603f475e'))
+ })
+})
+
+// Near forks leave the front of each slot open. The low lip hides the
+// ferrules and stays in front until the moving tip clears the tray.
+insets.push({name:'RackFront',x:-111,y:-252,w:222,h:274,density:1.35,fn:()=>{
+ for(const x of [-91,-30,30,91]){
+   const outer=Math.abs(x)>60
+   const width=outer?12:7
+   box(x-width/2,-217,width,183,3,steel(x-6,x+6),'#342e3e',3.4)
+   box(x-10,-242,20,34,7,v(-239,-209,'#9ac5b5','#4c8c85','#294f60'),ink,4)
+   box(x-12,-224,24,22,6,enamel(x-13,x+13),ink,4)
+   line('M'+(x-8)+' -219h16','#d5f0d2',2.5)
+   oval(x,-211,3.6,3.6,gold,'#584039',2)
+ }
+ // The drip tray has a raised lip, a rolled edge and an enamel badge.
+ box(-98,-44,196,45,10,enamel(-99,99),ink,5)
+ box(-102,-50,204,15,6,v(-50,-35,'#eaffde','#99cdc1','#4d7e83'),ink,4)
+ line('M-91 -46H90','#f5ffde',2.6)
+ line('M-87 -9H85','#233e50',4)
+ for(const x of [-82,-68,-54,-40,40,54,68,82]){
+   box(x-3,-30,6,15,3,'#22384b',null)
+   line('M'+(x+3)+' -26v9','#b5e6ce',1.6)
+ }
+ oval(0,-28,27,24,'#28636c',ink,4)
+ oval(0,-28,23,20,'#234f5e','#e7bb70',2.6)
+ line('M0 -41V-20 Q0 -12 6 -17',cream,3)
+ fill('M-15 -26 Q-13 -39 0 -39 Q13 -39 15 -26 Q10 -31 5 -26 Q0 -31 -5 -26 Q-10 -31 -15 -26Z',cream)
+}})
+// Paired rubber-tipped arms on the front of each open slot.
+insets.push({name:'RackClip',x:-7,y:-10,w:35,h:21,density:1.9,fn:()=>{
+ const edge='M0 -6Q8 -2 20 -3L20 6Q8 7 0 3Z'
+ draw(edge,v(-6,6,'#d8f4d6','#70b4a6','#336067'),ink,3)
+ line('M4 -3Q10 0 18 -1','#eeffd9',2)
+ box(16,-6,9,15,4,'#294959',ink,2.6)
+ line('M19 -3V-1','#b6e0d1',2.2)
+}})
+
+// One metal tip for both meshes. Expanding the canopy must not
+// stretch the cap into a needle or paint it twice during the turn.
+insets.push({name:'Ferrule',x:-16,y:-29,w:32,h:57,density:1.57,fn:()=>{
+ box(-9,-23,18,42,8,steel(-9,9),'#37516b',4.5)
+ box(-12,9,24,13,4,h(-10,10,'#688a98','#dffeff','#6792ad'),'#345471',3)
+}})
 
 function paint(s,x,y){
  s.u=x+12;s.v=y+12
  c.save();c.translate(s.u,s.v);c.scale(s.density,s.density);c.translate(-s.x,-s.y)
  c.beginPath();c.rect(s.x,s.y,s.w,s.h);c.clip();c.lineJoin=c.lineCap='round';s.fn();c.restore()
 }
-let x=0,y=0,row=0,gap
+// The heel extends under the ribbing. The thumb has a rounded pad and
+// a shallow saddle where the web joins the first metacarpal.
+const sparkPalm='M10 -50 C7 -40 6 -33 0 -32 C-6 -31 -12 -37 -18 -36 C-23 -36 -29 -33 -31 -30 C-34 -26 -31 -21 -26 -22 L-19 -23 Q-15 -23 -18 -18 C-22 -13 -22 -5 -23 2 L-24 20 C-24 28 -16 31 -13 22 L-13 27 C-13 34 -3 35 -1 26 C2 34 10 32 11 22 C17 28 21 24 22 15 L25 -2 C22 -13 21 -22 23 -30 Q25 -39 31 -47 Z'
+hand('SparkPalm',-40,-54,78,90,()=>{
+ const skin=sparkPalm
+ fill(skin,grad(-22,-29,15,23,'#ffefe5','#ffe4d8','#f9d1c4','#efb7ad'))
+ inside(skin,()=>{
+   // The shadow cast by the handle belongs to its moving edge. Keep
+   // just the soft thumb pad and the hollow of the palm in the paint.
+   fill('M-34 -27 Q-26 -24 -20 -27 C-11 -30 -7 -26 -8 -20 Q-10 -14 -24 -12 L-34 -19Z',v(-28,-16,'#d6817033','#bd605b84','#cf786600'))
+   fill('M19 -41 Q18 -24 12 -14 Q8 -3 15 16 L34 20 L32 -41Z',h(10,26,'#ae565000','#ae565057'))
+   fill('M-22 -32 Q-15 -35 -7 -30 Q-10 -27 -24 -29Z','#fff7ed5c')
+   fill('M-3 -35 Q11 -22 23 -27 L27 -42 L0 -44Z',v(-39,-24,'#a5585554','#bf716120'))
+   line('M-19 -23 Q-16 -24 -14 -22 M-10 -17 Q-6 -19 -6 -23','#cd8275',1.06)
+   line('M-13 25 Q-12 18 -11 9 M-1 27 L0 11 M11 24 L12 9','#bc796e',1.48)
+   line('M-15 -16 Q-5 -9 -10 -3 M-11 2 Q-5 5 4 3','#d888787d',1.1)
+   draw('M-31 -28 Q-30 -31 -27 -31 C-23 -32 -23 -28 -26 -27 Q-31 -25 -31 -28Z',v(-31,-26,'#fff4eb','#f4cabc'),'#cd857bbb',.8)
+ })
+ line(skin,skinEdge,2.55)
+})
+
+// Only the folded fingertips come in front of the barrel. Index on
+// the left, short fifth finger on the right. The nails point upwards.
+const sparkFingers='M-20 14 Q-24 7 -24 1 C-25 -7 -16 -10 -12 -3 C-12 -11 -2 -12 0 -5 C5 -10 11 -6 12 0 C15 -4 21 -1 22 6 C23 13 21 18 15 18 Q10 23 4 20 Q-3 24 -10 20 Q-17 21 -20 14Z'
+hand('SparkFingers',-29,-16,59,43,()=>{
+ const fingers=sparkFingers
+ line('M-23 7 Q-26 -4 -15 -1 Q-7 -12 0 -2 Q9 -8 14 4 Q22 1 22 9','#47213678',5.2)
+ fill(fingers,grad(-6,-9,5,22,'#ffe6db','#fff0e6','#fedccf','#e8a69b'))
+ inside(fingers,()=>{
+   fill('M-26 3 Q-22 16 -15 14 L-12 7 Q-10 19 0 16 L2 8 Q5 17 11 14 L13 8 Q18 15 24 7 L24 25 H-27Z',v(6,22,'#c86f6225','#b7554c64'))
+   fill('M-13 -6 Q-13 4 -10 13 Q-16 10 -16 -4 Z M0 -6 Q-1 6 3 14 Q-4 10 -4 -5Z M12 -2 Q11 8 15 13 Q8 12 9 -1Z','#c4766f6b')
+   fill('M8 -7 H24 V21 H8Z',h(9,23,'#bb5d5600','#aa514955'))
+   line('M-12 -5 Q-13 3 -10 12 M0 -7 Q-1 4 3 13 M12 -2 Q10 6 14 12','#a95e57',1.45)
+   for(const [x,y,r,size] of [[-18,-1,-.19,1],[-6,-4,-.1,1.03],[6,-1,-.14,.94],[17,4,-.23,.79]]){
+     at(x,y,r,size,()=>{
+       fill('M-4 1 Q-5 6 -2 12 Q-1 13 1 12 Q-2 7 -2 1Z',v(1,12,'#fff9f000','#fff6e968','#fff6e900'))
+       fill('M-2.8 1 Q-3 -3 0 -3 Q3 -3 2.8 1 Q2.3 3 .2 2.8 Q-2.4 3 -2.8 1Z',v(-3,3,'#fff6ea','#ecb9af'))
+       line('M-2.8 0 Q-3 -2.8 0 -3 Q3 -3 2.8 1 Q2.3 3 .2 2.8 Q-1.4 2.8 -2 2','#c37e74aa',.72)
+     })
+   }
+ })
+ line(fingers,skinEdge,2.38)
+})
+
+hand('SparkKey',-11,-3,22,16,()=>{
+ box(-6,3,12,9,2,'#6b4243',ink,2)
+ box(-9,0,18,6,2,brass(-9,9),ink,2)
+})
+
+// Append masks last to preserve the original UVs. Each light patch
+// follows the same outline, pivot, scale and grid as the skin beneath.
+function sparkLight(name,shape,paint){
+ const {x,y,w,h}=insets.find(s=>s.name===name)
+ hand(name+'Light',x,y,w,h,()=>inside(shape,paint))
+}
+sparkLight('SparkPalm',sparkPalm,()=>{
+ fill(sparkPalm,grad(-32,-32,-7,-15,'#ffdb9596','#ffb0603d','#ffbe6d00'))
+ line('M-30 -27 Q-29 -32 -21 -34 M-19 -34 Q-16 -35 -13 -34','#fff6cbbf',1.6)
+})
+sparkLight('SparkFingers',sparkFingers,()=>{
+ fill(sparkFingers,grad(-23,-4,-1,10,'#ffd68c99','#ffb65e3c','#ffc87600'))
+ line('M-22 5 Q-24 -5 -18 -5 M-10 -4 Q-9 -8 -6 -8','#fff4c2b3',1.4)
+})
+
+// Rear digit of the ring grip. Only the side of the pad shows in
+// the gap inside the hoop. The foam covers the web and the nail.
+hand('ClaspThumb',1,-62,50,68,()=>{
+ const d='M5 -6 Q16 -29 19 -43 C20 -56 29 -59 36 -54 Q46 -48 45 -32 C44 -14 31 -8 19 -4 Z'
+ fill(d,grad(36,-55,31,-9,'#ffe9da','#ffcfbc','#db8a79','#bc6357'))
+ inside(d,()=>{
+   fill('M19 -55 Q38 -49 32 -31 L26 -11 H6Z',h(21,36,'#974b4b93','#bd695c21'))
+   line('M29 -36 Q35 -34 39 -36','#cb7f70',1.35)
+   line('M33 -51 Q37 -49 38 -46','#fff8ebb0',1.8)
+ })
+ line(d,skinEdge,3.55)
+})
+
+let x=0,y=0,row=0
+const gaps=[]
 for(let s of [...sprites].sort((a,b)=>b.h*b.density-a.h*a.density)){
  const w=Math.ceil(s.w*s.density),ht=Math.ceil(s.h*s.density)
- if(x+w+24>W){if(!y)gap={x,height:row};y+=row;row=x=0}
+ if(x+w+24>W){gaps.push({x,y,height:row});y+=row;row=x=0}
  row=Math.max(row,ht+24)
  if(y+row>H)throw Error('atlas overflow '+s.name+' '+(y+row))
  paint(s,x,y)
  x+=w+24
 }
-// Use the empty end of the first row. Leave every old UV untouched.
-let a=gap.x,b=0,r=0
-for(const s of hands){
+// Use the empty shelf ends in order. Leave every old UV untouched.
+let gap=gaps.shift(),a=gap.x,b=0,r=0
+for(const s of insets){
  const w=Math.ceil(s.w*s.density)+24,ht=Math.ceil(s.h*s.density)+24
  if(a+w>W){a=gap.x;b+=r;r=0}
- if(a+w>W||b+ht>gap.height)throw Error('no room for '+s.name)
- paint(s,a,b);a+=w;r=Math.max(r,ht);sprites.push(s)
+ while(a+w>W||b+ht>gap.height){
+   gap=gaps.shift()
+   if(!gap)throw Error('no room for '+s.name)
+   a=gap.x;b=r=0
+ }
+ paint(s,a,gap.y+b);a+=w;r=Math.max(r,ht);sprites.push(s)
 }
 const height=Math.ceil((y+row)/32)*32
 const atlas=createCanvas(W,height);atlas.getContext('2d').drawImage(canvas,0,0)

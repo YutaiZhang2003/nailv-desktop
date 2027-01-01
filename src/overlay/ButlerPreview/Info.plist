@@ -6,8 +6,8 @@
 <key>CFBundleName</key><string>奶绿小管家 · 试用版</string>
 <key>CFBundleDisplayName</key><string>奶绿小管家 · 试用版</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
-<key>CFBundleShortVersionString</key><string>2.0.17</string>
-<key>CFBundleVersion</key><string>48</string>
+<key>CFBundleShortVersionString</key><string>2.5.0</string>
+<key>CFBundleVersion</key><string>49</string>
 <key>CFBundleIconFile</key><string>Badge.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>

@@ -1,0 +1,37 @@
+{
+  "Type": "Live2D Expression",
+  "FadeInTime": 0.27,
+  "FadeOutTime": 0.34,
+  "Parameters": [
+    {
+      "Id": "ParamCry",
+      "Value": 1,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamSob",
+      "Value": 0,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamTearR",
+      "Value": 0.8,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamTearL",
+      "Value": 0.63,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamMouth",
+      "Value": 0,
+      "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamBlush",
+      "Value": 0.28,
+      "Blend": "Overwrite"
+    }
+  ]
+}

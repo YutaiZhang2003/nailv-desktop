@@ -1,0 +1,171 @@
+[
+  {
+    "id": "DoubleV",
+    "name": "双 V 抢镜",
+    "seconds": 3.2,
+    "key": 1.28,
+    "caption": "袖子抬高，两个耶横着挤进镜头。",
+    "i": 0,
+    "file": "motions/DoubleV.motion3.json"
+  },
+  {
+    "id": "Giggle",
+    "name": "绷不住啦",
+    "seconds": 3.6,
+    "key": 1.19,
+    "caption": "想忍住，肩膀却先笑了起来。",
+    "i": 1,
+    "handPhases": {
+      "R": [
+        0.16,
+        0.81,
+        2.65,
+        3.48
+      ],
+      "L": [
+        0.37,
+        1.16,
+        2.44,
+        3.23
+      ]
+    },
+    "file": "motions/Giggle.motion3.json"
+  },
+  {
+    "id": "Switch",
+    "name": "光速变脸",
+    "seconds": 2.8,
+    "key": 1.27,
+    "caption": "刚刚还在得意，咦，谁在看我？",
+    "i": 2,
+    "file": "motions/Switch.motion3.json"
+  },
+  {
+    "id": "Hello",
+    "name": "欸，在这！",
+    "seconds": 3,
+    "key": 1.07,
+    "caption": "先偷瞄，再举起手来连挥三下。",
+    "i": 3,
+    "file": "motions/Hello.motion3.json"
+  },
+  {
+    "id": "Catch",
+    "name": "逮到你了",
+    "seconds": 3.2,
+    "key": 1.89,
+    "caption": "左右搜寻，伸手去逮那颗小星星。",
+    "i": 4,
+    "handPhases": {
+      "R": [
+        1.02,
+        1.71,
+        2.53,
+        3.16
+      ]
+    },
+    "file": "motions/Catch.motion3.json"
+  },
+  {
+    "id": "Box",
+    "name": "猫猫连拳",
+    "seconds": 3.2,
+    "key": 0.82,
+    "caption": "小拳头朝你连扑三下，最后两只爪子一起上。",
+    "i": 5,
+    "file": "motions/Box.motion3.json"
+  },
+  {
+    "id": "Nope",
+    "name": "不听不听",
+    "seconds": 2.8,
+    "key": 1.45,
+    "caption": "脑袋摇得快，手掌还要再补一下。",
+    "i": 6,
+    "file": "motions/Nope.motion3.json"
+  },
+  {
+    "id": "Cheeks",
+    "name": "戳戳脸颊",
+    "seconds": 3.4,
+    "key": 1.85,
+    "caption": "先戳一边，再把两边都戳成小圆脸。",
+    "i": 7,
+    "handPhases": {
+      "R": [
+        0.04,
+        0.68,
+        2.54,
+        3.31
+      ],
+      "L": [
+        0.66,
+        1.28,
+        2.42,
+        3.13
+      ]
+    },
+    "file": "motions/Cheeks.motion3.json"
+  },
+  {
+    "id": "Curl",
+    "name": "发梢弹弹",
+    "seconds": 3.4,
+    "key": 1.62,
+    "caption": "拨一下发尾，松手又忍不住拨一下。",
+    "i": 8,
+    "handPhases": {
+      "R": [
+        0.1,
+        0.74,
+        2.55,
+        3.18
+      ]
+    },
+    "file": "motions/Curl.motion3.json"
+  },
+  {
+    "id": "Drop",
+    "name": "水滴钟摆",
+    "seconds": 3.6,
+    "key": 1.69,
+    "caption": "低头轻点吊坠，看它从左晃到右。",
+    "i": 9,
+    "handPhases": {
+      "R": [
+        0.17,
+        0.8,
+        1.99,
+        2.55
+      ]
+    },
+    "file": "motions/Drop.motion3.json"
+  },
+  {
+    "id": "Wake",
+    "name": "才没睡着",
+    "seconds": 3.8,
+    "key": 2.28,
+    "caption": "点头、打盹，忽然举起双手装清醒。",
+    "i": 10,
+    "file": "motions/Wake.motion3.json"
+  },
+  {
+    "id": "Heart",
+    "name": "藏了一颗心",
+    "seconds": 3.6,
+    "key": 2.06,
+    "caption": "把小心心藏在手心，托起来送给你。",
+    "i": 11,
+    "file": "motions/Heart.motion3.json"
+  },
+  {
+    "id": "Grin",
+    "name": "露露大白牙",
+    "seconds": 3,
+    "key": 1.38,
+    "caption": "偷偷看你一眼，然后咧嘴一笑。",
+    "i": 12,
+    "file": "motions/Grin.motion3.json"
+  }
+]

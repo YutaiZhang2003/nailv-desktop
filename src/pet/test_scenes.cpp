@@ -1,6 +1,9 @@
 #include "Stage.hpp"
 #include <cassert>
 using namespace tea;
+// Compare projections in the same units as the original phone grip.
+// Keep contact and frame-to-frame tolerances in screen pixels.
+static constexpr double gripRatio=1.16/1.065;
 // Verify rendered geometry, including which side of the hair and fingers
 // the pole lands on. The wrist, runner and canopy share the same axis.
 static void checkUmbrella(const Rig& rig,const Stage& stage,double t,Pt palm){
@@ -11,16 +14,25 @@ static void checkUmbrella(const Rig& rig,const Stage& stage,double t,Pt palm){
  assert(held.size()>=18 && std::abs(held[0].u-cut.u)<1e-6 && std::abs(held[0].v-cut.v)<1e-6);
  const Pt upper=(screen(held[0])+screen(held[1]))*.5;
  const Pt lower=(screen(held[2])+screen(held[5]))*.5;
- assert(lower.y-upper.y>505);
- const auto axis=[&](double y){return lerp(upper,lower,(y-upper.y)/(lower.y-upper.y));};
- assert(std::abs(axis(palm.y).x-palm.x)<.02);
+ const Pt pole=upper-lower;
+ const double length=std::hypot(pole.x,pole.y);
+ // The folded pole starts pointing down. Measure along the segment,
+ // including the horizontal, foreshortened part of the turn.
+ auto distance=[&](Pt p){
+   const Pt d=p-lower;
+   const Pt off=d-pole*std::clamp((d.x*pole.x+d.y*pole.y)/(length*length),0.,1.);
+   return std::hypot(off.x,off.y);
+ };
  const Umbrella u(t,palm);
- assert(std::abs(axis(u.hub.y).x-u.hub.x)<.02);
+ assert(length>165.&&std::abs(length-868.*u.shaft)<.02);
+ assert(distance(palm)<.02&&distance(u.hub)<.02);
+ if(t<2.16)assert(upper.y-lower.y>420.);
+ if(t>2.94)assert(lower.y-upper.y>505.);
  if(u.open>.01)assert(u.tip(0).x>12 && u.tip(1).x<868 && u.hub.y>42);
- // Sample the rendered left rim. Include the thickness of the pole.
  for(int row=0;row<8;row++){
    Pt rim=screen(rig.stream[rig.shapes[22].firstVertex+row*21+1]);
-   assert(rim.x-axis(rim.y).x>16);
+   assert(distance(rim)>16.);
+   if(t>2.94)assert(rim.x>lower.x+pole.x*(rim.y-lower.y)/pole.y+16.);
  }
 }
 // Measure from the rendered can, so an incorrect pivot or scale cannot
@@ -40,7 +52,7 @@ static void checkCan(const Rig& rig,const Stage& stage,double contact){
  auto handle=local(50,62)-Pt{17,-9};
  assert(std::hypot(handle.x,handle.y)<.04);
  if(contact>=.9999){
-   auto grip=local(49,62)-Pt{138,188};
+   auto grip=local(49,62)-Pt{116,204};
    assert(std::hypot(grip.x,grip.y)<.04);
  }
  // Inner grid corners of the painted cuffs must stay inside the arch
@@ -73,6 +85,19 @@ static bool locate(const Stage& stage,Stage::Layer layer,Tile tile,Pt& out,Pt lo
  }
  return false;
 }
+// Painted nail centres on the dorsal grip, interpolated on the same
+// triangles as the renderer. The wrist pivot alone cannot detect sliding.
+static std::array<Pt,4> fingertips(const Rig& rig,int side){
+  auto nail=[&](double u,double v){
+    u=(u+26)*10/117.;v=(v+80)*13/101.;
+    const int k=int(u)+11*int(v);
+    u-=int(u);v-=int(v);
+    auto at=[&](int n){return Stage::anchor(rig,48+side,k+n);};
+    return u+v<1?at(0)*(1-u-v)+at(1)*u+at(11)*v:
+                 at(12)*(u+v-1)+at(11)*(1-u)+at(1)*(1-v);
+  };
+  return {nail(69,-57),nail(76,-42),nail(71,-23.5),nail(60,-5)};
+}
 // Sample rendered geometry, not just the desired path. A moving mouse
 // must sit under the same part of the palm throughout each drag.
 static void verifyContacts(Rig& rig,Stage& stage,const Pose& base,int fps){
@@ -89,12 +114,20 @@ static void verifyContacts(Rig& rig,Stage& stage,const Pose& base,int fps){
  Pt last{},after{};
  bool seen=false,dragging=false,held=false;
  int strokes=0;
+ bool pressed[std::size(keys)]{};
  for(int f=0;game.active();f++){
    const auto pose=game.tick(dt,base);
    const auto& s=game.frame;
    if(!s.visible())continue;
    Pt at;
    if(!mouse(s,pose,at))continue;
+   for(size_t i=0;i<std::size(keys);i++)if(std::abs(s.t-keys[i].time)<=dt*.501){
+     Pt cap;
+     assert(locate(stage,Stage::Table,Tile::Press,cap));
+     const auto tips=fingertips(rig,0);
+     assert(len(tips[keys[i].finger]-cap)<5.);
+     pressed[i]=true;
+   }
    const bool moved=seen&&len(at-last)>.0002;
    if(moved){
      if(!dragging)strokes++;
@@ -124,13 +157,32 @@ static void verifyContacts(Rig& rig,Stage& stage,const Pose& base,int fps){
    }
  }
  assert(strokes==6&&held);
+ for(bool down:pressed)assert(down);
  ScenePlayer rain;rain.begin(Scene::Rain);
  int samples=0;
  while(rain.active()){
    const auto pose=rain.tick(dt,base);
    const auto& s=rain.frame;
-   if(!s.visible()||s.t<1.94||s.t>6.5)continue;
+   if(!s.visible()||s.t<.53||s.t>6.5)continue;
    rig.evaluate(pose,true);stage.prepare(rig,s,pose);
+   if(s.t<2.60){
+     // Locate the ferrule, tray and open slot in the rendered triangles,
+     // independent of the solver's rack placement and hand target.
+     Pt well,lip,tip,grip;
+     assert(locate(stage,Stage::Table,Tile::Rack,well,{60,-21}));
+     assert(locate(stage,Stage::Held,Tile::Ferrule,tip,{0,-23}));
+     assert(locate(stage,Stage::Held,Tile::Hook,grip));
+     const bool inside=locate(stage,Stage::Held,Tile::RackFront,lip,{60,-50});
+     assert(inside!=locate(stage,Stage::Table,Tile::RackFront,lip,{60,-50}));
+     if(s.t<1.87){
+       assert(inside&&len(tip-well)<2.&&grip.y<tip.y-450.);
+       assert(len(grip-Pt{239,955})<.05);
+     }
+     if(inside)assert(std::abs(tip.x-well.x)<7.);
+     else assert(tip.y<lip.y-18.);
+     if(s.t>2.35)assert(!inside);
+   }
+   if(s.t<1.94)continue;
    const Pt wrist=point(56,17),elbow=point(37,126),hand=point(50,62);
    const Pt cuff=point(56,10)-point(56,24);
    assert(len(wrist-elbow)>62*s.zoom&&len(wrist-elbow)<150*s.zoom);
@@ -141,9 +193,12 @@ static void verifyContacts(Rig& rig,Stage& stage,const Pose& base,int fps){
    assert(locate(stage,Stage::Table,Tile::RainThumb,thumb));
    assert(locate(stage,Stage::Held,Tile::Hook,hook));
    assert(len(center-hook)<.05&&len(heel-wrist)<.05&&len(thumb-center)<.05);
-   assert(locate(stage,Stage::Front,Tile::Crook,heel,{0,36}));
-   const Pt down=heel-hook;
-   assert(std::abs(len(down)-36*.81)<.02);
+   assert(locate(stage,Stage::Held,Tile::Crook,heel,{0,36}));
+   const Umbrella u(s.t,hook);
+   assert(len(heel-hook-Pt{0,36*u.handle}.turn(u.angle))<.02);
+   // The wrist rolls less than the long pole when it points at us.
+   // Keep the fingers on opposite sides of the moving grip centre.
+   const Pt down=Pt{0,1}.turn(u.handAngle);
    for(double level:{-26.,-9.,6.,21.}){
      Pt p,q;
      assert(locate(stage,Stage::Held,Tile::RainGrip,p,{-18,level}));
@@ -156,11 +211,194 @@ static void verifyContacts(Rig& rig,Stage& stage,const Pose& base,int fps){
  assert(samples>4.4*fps);
 }
 
+// Measure contact on the rendered surfaces, including the edge-on
+// projection and the fade when the player interrupts the gesture.
+static void checkLighter(Rig& rig,Stage& stage,const Pose& base,double dt){
+ auto length=[](Pt p){return std::hypot(p.x,p.y);};
+ for(double stop:{1.08,1.56,2.03,2.24,3.}){
+   ScenePlayer player;player.begin(Scene::Fireworks);
+   Pt last{};
+   double lastLean=0.;
+   bool down=false,released=false,lit=false;
+   while(player.active()&&player.frame.t<show::launch){
+     if(player.frame.t>=stop&&!player.closing())player.cancel();
+     const auto p=player.tick(dt,base);
+     const auto& s=player.frame;
+     if(!s.visible())continue;
+     rig.evaluate(p,true);stage.prepare(rig,s,p);
+     Pt root,tip,key,pad,flame;
+     const bool body=locate(stage,Stage::Held,Tile::Lighter,root);
+     const bool fire=locate(stage,Stage::Front,Tile::Flame,flame);
+     assert(!fire||body);
+     assert(body==locate(stage,Stage::Held,Tile::SparkKey,key));
+     if(!body)continue;
+     assert(locate(stage,Stage::Held,Tile::Lighter,tip,{-110,-4}));
+     assert(locate(stage,Stage::Held,Tile::SparkPalm,pad,{-28,-22}));
+     Pt heel,knuckle,grip,seat;
+     assert(locate(stage,Stage::Held,Tile::SparkPalm,heel,{16,-36}));
+     assert(locate(stage,Stage::Held,Tile::SparkPalm,knuckle,{4,-5}));
+     assert(locate(stage,Stage::Held,Tile::Lighter,grip,{4,-5}));
+     assert(length(heel-Stage::anchor(rig,56,17))<.05&&length(knuckle-grip)<.05);
+     // The palm must be covered by the lighter, and only the fingers
+     // curling up from underneath may be in front of its red shell.
+     const auto& held=stage.fx[Stage::Held];
+     auto layer=[&](Tile tile){
+       const auto& c=cuts[int(tile)];
+       for(size_t i=0;i<held.size();i+=3)
+         if(std::abs(held[i].u-c.u)<1e-6&&std::abs(held[i].v-c.v)<1e-6)return i;
+       return held.size();
+     };
+     assert(layer(Tile::SparkPalm)<layer(Tile::Lighter));
+     assert(layer(Tile::Lighter)<layer(Tile::SparkFingers));
+     // Reflected light stays on its skin through the thumb bend and
+     // the roll of the fingers. The cuff must not amplify it on release.
+     auto reflection=[&](Tile skin,Tile warm,Pt local){
+       const auto i=layer(skin),j=layer(warm);
+       if(j==held.size())return 0.;
+       assert(i<j&&held[j].alpha<=held[i].alpha*s.alpha+1.e-5);
+       const auto& a=cuts[int(skin)];const auto& b=cuts[int(warm)];
+       assert(a.x==b.x&&a.y==b.y&&a.du==b.du&&a.dv==b.dv);
+       Pt p,l;
+       assert(locate(stage,Stage::Held,skin,p,local));
+       assert(locate(stage,Stage::Held,warm,l,local));
+       assert(length(p-l)<.01);
+       for(size_t n=j;n<j+(j-i);++n){
+         assert(n<held.size()&&held[n].edge<=1.);
+         assert(held[n].alpha>=0&&held[n].alpha<=1.);
+       }
+       return double(held[j].alpha);
+     };
+     const double thumbLight=reflection(Tile::SparkPalm,Tile::SparkPalmLight,{-28,-22});
+     const double indexLight=reflection(Tile::SparkFingers,Tile::SparkFingersLight,{-18,-1});
+     if(s.t<1.585)assert(thumbLight==0.&&indexLight==0.);
+     if(s.contact>.74&&!player.closing()){
+       assert(layer(Tile::SparkFingers)<held.size());
+       for(Pt nail:{Pt{-18,-1},Pt{-6,-4},Pt{6,-1},Pt{17,4}}){
+         Pt base,top;
+         assert(locate(stage,Stage::Held,Tile::SparkFingers,top,nail));
+         assert(locate(stage,Stage::Held,Tile::SparkFingers,base,{nail.x,16}));
+         assert(base.y>top.y+9.);
+       }
+     }
+     if(fire){assert(length(flame-tip)<.05);lit=true;}
+     if(player.closing())continue;
+     if(s.t>=1.28&&s.t<=2.24){
+       // The key travels with the pad. The bend belongs at the joint,
+       // without stretching the tip or flattening the thumb into the key.
+       Pt rootJoint,hinge;
+       assert(locate(stage,Stage::Held,Tile::SparkPalm,rootJoint,{-2,-21}));
+       assert(locate(stage,Stage::Held,Tile::SparkPalm,hinge,{-17,-29}));
+       assert(std::abs(length(hinge-rootJoint)-17.)<.65);
+       assert(std::abs(length(pad-hinge)-std::sqrt(170.))<.65);
+       assert(hinge.y<pad.y-2.);
+     }
+     if(s.t>=1.52&&s.t<=2.23)assert(length(pad-key)<1.5);
+     const Pt fore=Stage::anchor(rig,37,126)-heel;
+     const double lean=std::atan2(fore.x,-fore.y);
+     if(s.t>1.7&&s.t<show::ignition){
+       assert(thumbLight>.80&&std::abs(thumbLight-indexLight)<.001);
+       assert(locate(stage,Stage::Held,Tile::Lighter,seat,{-28,-16.4}));
+       assert(fire&&length(key-seat)<.05);
+       down=true;
+     }
+     if(s.t>show::ignition){
+       assert(heel.x>=last.x-.02);
+       // The forearm must follow the withdrawing handle until release.
+       if(s.t<=2.33)assert(lean<=lastLean+.002&&lastLean-lean<3.6*dt);
+       if(s.t>=2.25){
+         assert(thumbLight<=.56&&indexLight<=.56);
+         assert(locate(stage,Stage::Held,Tile::Lighter,seat,{-28,-22}));
+         assert(!fire&&length(key-seat)<.05);
+         released=true;
+       }
+     }
+     last=heel;lastLean=lean;
+   }
+   if(stop>show::launch)assert(down&&lit&&released);
+ }
+}
 static void props(const Rig& rig,const Stage& stage,const SceneFrame& s,Pt face){
  const double t=s.t;
  auto point=[&](int i,int k){return screen(rig.stream[rig.shapes[i].firstVertex+k]);};
  auto dist=[](Pt p){return std::hypot(p.x,p.y);};
  Pt x,y;
+ // The book must not have a second hand over the dorsal mesh.
+ if(s.id==Scene::Book){
+   static_assert(42<Stage::split[Stage::Held]&&Stage::split[Stage::Held]<=48);
+   assert(!locate(stage,Stage::Held,Tile::Cradle,x));
+   if(s.contact>.99){
+     // Measure the painted nail centres in the frame of the spine,
+     // even when the book tilts and rises in front of the face.
+     assert(locate(stage,Stage::Held,Tile::BindingSide,x,{0,-100}));
+     assert(locate(stage,Stage::Held,Tile::BindingSide,y,{0,100}));
+     const Pt down=(y-x)*(1./dist(y-x));
+     for(int side:{0,1}){
+       auto tips=fingertips(rig,side);
+       for(int j=1;j<4;j++){
+         const Pt gap=tips[j]-tips[j-1];
+         assert(gap.x*down.x+gap.y*down.y>5*s.zoom&&dist(gap)<29*s.zoom);
+       }
+       const Pt wrist=point(56+side,17);
+       assert(dist(tips[1]-wrist)>dist(tips[3]-wrist)+12*s.zoom);
+     }
+   }
+ }
+ if(s.id==Scene::Ring||s.id==Scene::Reply||s.id==Scene::Scroll){
+   const auto& list=stage.fx[Stage::Held];
+   const auto& tile=cuts[int(s.id==Scene::Ring?Tile::Clasp:Tile::PhoneHold)];
+   double winding=0;
+   for(size_t k=0;k<list.size();k+=3){
+     const auto& v=list[k];
+     if(v.u<tile.u-1e-6||v.u>tile.u+tile.du+1e-6||
+        v.v<tile.v-1e-6||v.v>tile.v+tile.dv+1e-6)continue;
+     const Pt a=screen(list[k+1])-screen(v),b=screen(list[k+2])-screen(v);
+     const double area=a.x*b.y-a.y*b.x;
+     if(std::abs(v.u-tile.u)<1e-6&&std::abs(v.v-tile.v)<1e-6)winding=area;
+     assert(winding*area>0.);
+     assert(std::isfinite(v.edge));
+   }
+   if(s.contact>.99)assert(winding!=0.);
+ }
+ if(s.id==Scene::Reply||s.id==Scene::Scroll){
+   // While the case fades in and out, the far thumb must still
+   // travel with the knuckle of the hand that is reaching for it.
+   for(int i:{0,1})if(locate(stage,Stage::Held,Tile::ScrollThumb,x,{},i)){
+     assert(locate(stage,Stage::Held,Tile::PhoneHold,y,{-10,-6},i));
+     assert(dist(x-y)<.5*s.zoom);
+   }
+ }
+ if((s.id==Scene::Reply||s.id==Scene::Scroll)&&s.contact>.999){
+   // The phone is in front of the thumbs and behind the fingertips.
+   assert(!locate(stage,Stage::Held,Tile::Cradle,x));
+   Pt center,down;
+   assert(locate(stage,Stage::Held,Tile::Phone,center));
+   assert(locate(stage,Stage::Held,Tile::Phone,down,{0,100}));
+   down=(down-center)*(1./dist(down-center));
+   for(int i:{0,1}){
+     assert(locate(stage,Stage::Held,Tile::ScrollThumb,x,{},i));
+     assert(locate(stage,Stage::Held,Tile::PhoneHold,y,{},i));
+     const Pt grip=point(48+i,62),wrist=point(56+i,17),arm=wrist-point(37+i,126);
+     // Read the nail centres in case coordinates. The pads stay
+     // ordered while the curled little finger braces the lower edge.
+     const Pt inward=Pt{down.y,-down.x}*(i?-1.:1.);
+     auto reach=[&](Pt p){return p.x*inward.x+p.y*inward.y;};
+     const Pt nails[]={{7,-23},{19,-13.8},{17,-1.8},{10.4,11.9}};
+     Pt pads[4];
+     for(int k=0;k<4;k++){
+       assert(locate(stage,Stage::Held,Tile::PhoneHold,pads[k],nails[k],i));
+       assert(reach(pads[k]-grip)>4*s.zoom);
+       if(k){
+         const Pt gap=pads[k]-pads[k-1];
+         assert(gap.x*down.x+gap.y*down.y>6*s.zoom&&dist(gap)<21*s.zoom);
+       }
+     }
+     assert(reach(pads[1]-pads[0])>7*s.zoom&&reach(pads[1]-pads[3])>7*s.zoom);
+     const Pt palm=grip-wrist;
+     assert(dist(grip-x)<14*s.zoom&&dist(grip-y)<.12);
+     assert(dist(palm)>61.5*s.zoom&&dist(palm)<63*s.zoom);
+     assert(arm.x*palm.x+arm.y*palm.y>.60*dist(arm)*dist(palm));
+   }
+ }
  // These checks measure the rendered anchor points, independent of
  // the curves that drive the gestures.
  if(s.id==Scene::Rain){
@@ -185,19 +423,45 @@ static void props(const Rig& rig,const Stage& stage,const SceneFrame& s,Pt face)
    }
  }
  if(s.id==Scene::Ring&&s.contact>.9999){
-   int count=0;
-   const auto &list=stage.fx[Stage::Held];
-   const auto &cut=cuts[int(Tile::Handle)];
-   for(size_t j=0;j<list.size();j+=6){
-     if(std::abs(list[j].u-cut.u)>1e-6||std::abs(list[j].v-cut.v)>1e-6)continue;
-     assert(count<2);
-     const Pt center=(screen(list[j])+screen(list[j+5]))*.5;
-     assert(dist(point(48+count,62)-center)<.04);
-     count++;
+   // The foam compresses in the middle. Measure both handle centres
+   // from the rendered triangles rather than treating them as quads.
+   const auto& table=stage.fx[Stage::Table];
+   auto layer=[&](Tile tile,int side){
+     const auto& c=cuts[int(tile)];
+     for(size_t k=0;k<table.size();k+=3)
+       if(std::abs(table[k].u-c.u)<1e-6&&std::abs(table[k].v-c.v)<1e-6
+          &&int(screen(table[k]).x>440.)==side)return k;
+     return table.size();
+   };
+   assert(!locate(stage,Stage::Held,Tile::ClaspThumb,x));
+   for(int side:{0,1}){
+     Pt center;
+     assert(locate(stage,Stage::Table,Tile::Handle,center,{},side));
+     assert(dist(point(48+side,62)-center)<.04);
+     // Both thumbs oppose the fingers from behind the handles. The
+     // web stays hidden, with only the pad inside the hoop. Measure
+     // along the foam, even when the character tilts it onto her lap.
+     const size_t foam=layer(Tile::Handle,side);
+     assert(layer(Tile::ClaspThumb,side)<foam&&foam<table.size());
+     Pt axis,rim,web,pad,tip,index;
+     const double sign=side?-1.:1.;
+     assert(locate(stage,Stage::Table,Tile::Handle,axis,{0,54},side));
+     assert(locate(stage,Stage::Table,Tile::Handle,rim,{sign*29.,-35},side));
+     assert(locate(stage,Stage::Table,Tile::ClaspThumb,web,{15,-14},side));
+     assert(locate(stage,Stage::Table,Tile::ClaspThumb,pad,{39,-44},side));
+     assert(locate(stage,Stage::Table,Tile::ClaspThumb,tip,{31,-54},side));
+     assert(locate(stage,Stage::Held,Tile::Clasp,index,{27,-36},side));
+     axis=(axis-center)*(1./dist(axis-center));
+     auto inward=[&](Pt d){return sign*(d.x*axis.y-d.y*axis.x)/s.zoom;};
+     auto down=[&](Pt d){return (d.x*axis.x+d.y*axis.y)/s.zoom;};
+     assert(inward(web-center)>0.&&inward(web-rim)<-8.);
+     assert(inward(pad-rim)>5.&&inward(pad-rim)<12.);
+     assert(std::abs(down(pad-index))<10.);
+     if(act::sit(t)>.99)assert(down(web-tip)<27.);
+     if(act::sit(t)<.01)assert(down(web-tip)>34.);
    }
-   assert(count==2);
-   assert(locate(stage,Stage::Held,Tile::Spring,x,{205,0}));
-   assert(locate(stage,Stage::Held,Tile::Spring,y,{410,0}));
+   assert(locate(stage,Stage::Table,Tile::Spring,x,{205,0}));
+   assert(locate(stage,Stage::Table,Tile::Spring,y,{410,0}));
    assert(dist(point(48,62)-x)<.05&&dist(point(49,62)-y)<.05);
    const double rx=dist(point(48,62)-point(49,62))*.5/s.zoom;
    assert(std::abs(rx-(168.-58.*act::squeeze(t)))<.02);
@@ -225,7 +489,7 @@ static void props(const Rig& rig,const Stage& stage,const SceneFrame& s,Pt face)
      const Pt base=onHand(Tile::CheerBack,{0,0}),hand=onHand(Tile::CheerBack,{0,-51})-w;
      const Pt index=onHand(Tile::CheerBack,{-31,-97}),little=onHand(Tile::CheerBack,{33,-97});
      const Pt top=onHand(Tile::CheerBack,{-9,-97}),thumb=onHand(Tile::CheerThumb,{-15,-35});
-     const double length=dist(top-w)/s.zoom;
+     const double length=dist(top-w)/(s.zoom*gripRatio);
      assert(dist(base-w)<.04);
      assert((hand.x*axis.x+hand.y*axis.y)>.986*dist(hand)*dist(axis));
      assert((index.x-little.x)*sign>.65*dist(index-little));
@@ -243,11 +507,14 @@ static void props(const Rig& rig,const Stage& stage,const SceneFrame& s,Pt face)
      }
    }
  }
- if(s.id==Scene::Reply&&t>1.85&&t<2.68){
+ if(s.id==Scene::Reply&&s.desk){
+   assert(!locate(stage,Stage::Front,Tile::Typing,x)&&!locate(stage,Stage::Front,Tile::Message,y));
+ }
+ if(s.id==Scene::Reply&&!s.desk&&t>1.85&&t<2.68){
    assert(locate(stage,Stage::Front,Tile::Typing,x));
    assert(!locate(stage,Stage::Front,Tile::Message,y));
  }
- if(s.id==Scene::Reply&&t>3.48&&t<5.82){
+ if(s.id==Scene::Reply&&!s.desk&&t>3.48&&t<5.82){
    assert(locate(stage,Stage::Front,Tile::Message,x));
    assert(!locate(stage,Stage::Front,Tile::Typing,y));
    assert(locate(stage,Stage::Front,Tile::Text,x));
@@ -287,9 +554,21 @@ static void props(const Rig& rig,const Stage& stage,const SceneFrame& s,Pt face)
    const Pt center=(point(22,73)+point(22,94))*.5;
    if(t<1.4||t>5.4)assert(dist(center-face)<.02);
    if(t>2.3&&t<4.1){
-     assert(center.y>710&&center.y<790);
+     assert(center.y>653&&center.y<679);
      assert(locate(stage,Stage::Held,Tile::Kerchief,x));
      assert(dist(point(49,62)-x-Pt{36,15})<.05);
+     Pt fold,hem;
+     assert(locate(stage,Stage::Held,Tile::Hem,fold));
+     assert(locate(stage,Stage::Held,Tile::Hem,hem,{0,100}));
+     assert(dist(fold-x)<20&&hem.y-fold.y>68);
+     assert(dist(fingertips(rig,1)[1]-x)<34);
+     // Projected fold and cleaning pad must remain face-up throughout
+     // the turn. A negative triangle would expose a flipped corner.
+     for(size_t j=0;j<stage.fx[Stage::Held].size();j+=3){
+       const auto* tri=stage.fx[Stage::Held].data()+j;
+       const Pt a=screen(tri[1])-screen(tri[0]),b=screen(tri[2])-screen(tri[0]);
+       assert(a.x*b.y-a.y*b.x>0.);
+     }
      assert(dist(point(48,62)-point(49,62))>78);
      if(t<2.90||t>3.70)assert(dist(x-point(22,t<2.9?79:68))<58);
    }
@@ -340,8 +619,22 @@ static void checkElbows(Rig& rig,Stage& stage,const Pose& rest,Scene gesture,dou
      const Pt elbow=at(37+side,126);
      const Pt arm=elbow-at(3+side,126);
      const Pt seam=elbow-at(3+side,27);
-     assert(arm.y>100*s.zoom);
-     assert(std::abs(arm.x)<.47*arm.y); // within 25 degrees of vertical
+     // A tightly flexed elbow projects shorter as it swings towards
+     // the camera. Measure both the projected arm and the sleeve.
+     if(gesture==Scene::Polish){
+       const Pt forearm=elbow-at(56+side,17);
+       const double high=ease(658.,562.,at(56+side,17).y);
+       assert(arm.y>(100.-60.*high)*s.zoom);
+       assert(std::hypot(forearm.x,forearm.y)<Stage::forearmLength+.01);
+       // The rotated sleeve seam is below the anatomical pivot.
+       // Allow the elbow to open to 41 degrees to wipe the near lens.
+       const Pt bone=elbow-(side?shoulder::leftJoint(rig):shoulder::rightJoint(rig));
+       assert(std::hypot(bone.x,bone.y)<199.*s.zoom);
+       assert(std::abs(bone.x)<.88*bone.y);
+     }else{
+       assert(arm.y>100*s.zoom);
+       assert(std::abs(arm.x)<.47*arm.y); // within 25 degrees of vertical
+     }
      assert(std::hypot(seam.x,seam.y)<42*s.zoom);
    }
    if(gesture==Scene::Fireworks&&s.contact>.07){
@@ -411,11 +704,11 @@ static void checkCheer(Rig& rig,Stage& stage,const Pose& base,int fps){
        };
        assert(size(hand({0,0})-wrist)<.05);
        if(fold>=19.4)assert(at(53+2*i,0).alpha==0);
-       const double length=size(hand({-9,-97})-wrist);
-       const double width=size(hand({42,-56})-hand({-42,-56}));
+       const double length=size(hand({-9,-97})-wrist)/gripRatio;
+       const double width=size(hand({42,-56})-hand({-42,-56}))/gripRatio;
        assert(width>28&&width<57&&length>54&&length<68);
        // Palm bones do not scale with the wrist roll or finger curl.
-       assert(std::abs(size(hand({0,-51})-wrist)-34.27)<.03);
+       assert(std::abs(size(hand({0,-51})-wrist)-37.33)<.03);
        if(i==0&&s.t<1.88&&cut>1.88)assert(length>66&&length<67.5);
        if(last[i][0]>0){
          assert(std::abs(width-last[i][0])<295*dt);
@@ -432,10 +725,11 @@ static void checkDaily(Rig& rig,Stage& stage,const Pose& base,int fps){
  const double dt=1./fps;
  auto at=[&](int m,int k){return Stage::anchor(rig,m,k);};
  auto len=[](Pt v){return std::hypot(v.x,v.y);};
- for(Scene id:{Scene::Hair,Scene::Rest,Scene::Scroll}){
+ for(Scene id:{Scene::Echo,Scene::Hair,Scene::Rest,Scene::Scroll}){
    for(double stop:{.49,.83,1.16,2.28,3.1,10.}){
      ScenePlayer player;player.begin(id);
      Pt last[2]{},axis[2]{},lastTip[2]{};
+     double lastDepth=0.,furthestWrist=0.;
      bool cut=false;
      int n=0;
      while(player.active()){
@@ -447,8 +741,10 @@ static void checkDaily(Rig& rig,Stage& stage,const Pose& base,int fps){
        const Pt resting=at(57,17);
        const Pt leftShoulder=at(2,5*23+7),rightShoulder=at(2,5*23+15);
        const Pt belt=at(2,16*23+11);
+       const Pt bridge=(at(22,73)+at(22,94))*.5,rim=at(22,82)-at(22,64);
+       const Pt brow=at(21,3*16+3),end=at(6,15*10+6),crown=at(5,2*29+14);
        stage.prepare(rig,s,p);
-       if(s.contact>.99){
+       if(s.contact>.99&&everyday(id)){
          assert(len(belt-at(2,16*23+11))<.1);
          if(oneHand(id)){
            assert(leftShoulder.y-at(2,5*23+7).y>6.);
@@ -459,11 +755,49 @@ static void checkDaily(Rig& rig,Stage& stage,const Pose& base,int fps){
        if(oneHand(id)){
          assert(p[FoldL]==0 && len(at(57,17)-resting)<.01);
          for(int i:{42,49})assert(!rig.stream[rig.shapes[i].firstVertex].alpha);
+         assert(len(at(5,2*29+14)-crown)<.01 && len((at(22,73)+at(22,94))*.5-bridge)<.01);
+       }
+       if(id==Scene::Hair&&!cut){
+         // Measure the art in the glasses' frame so a head tilt alone
+         // cannot pass for lifting the fringe. The free end lags the brow.
+         const double angle=-atan2(rim.y,rim.x);
+         const double sweep=(at(21,3*16+3)-brow).turn(angle).x;
+         const double trail=(at(6,15*10+6)-end).turn(angle).x;
+         if(s.t<1.55||s.t>4.2)assert(std::abs(sweep)<.1&&std::abs(trail)<.4);
+         if(s.t>1.96&&s.t<2.06)assert(sweep<-16&&std::abs(trail)<4);
+         if(s.t>2.66&&s.t<2.82)assert(trail<-40&&sweep>-14);
+         if(s.t>3.49&&s.t<3.61)assert(trail>5);
        }
        for(int i:{0,1}){
          if(oneHand(id)&&i)continue;
          const Pt wrist=at(56+i,17),elbow=at(37+i,126);
          const Pt dir=at(56+i,10)-at(56+i,24);
+         const auto depth=rig.depth[i];
+         if(id==Scene::Hair){
+           // Remove perspective before measuring bone length. The
+           // wrist should pass in front of the elbow on both arcs.
+           const Pt bone=(wrist-elbow)*(1./s.zoom)+HandView::eyeRay(wrist,s.zoom)*depth.wrist;
+           assert(std::abs(std::hypot(len(bone),depth.forearm)-Stage::forearmLength)<.01);
+           assert(depth.wrist>=0.&&depth.wrist<120.);
+           assert(std::abs(depth.wrist-lastDepth)<7.*60*dt);
+           lastDepth=depth.wrist;
+           if(!cut&&s.t<1.65){
+             // A sideways sweep followed by a reversal reads as a
+             // flat rotation, even if the tip later meets the brow.
+             furthestWrist=std::max(furthestWrist,wrist.x);
+             assert(furthestWrist-wrist.x<10.*s.zoom);
+             if(s.contact>.38&&s.contact<.51)assert(depth.wrist>96.);
+           }
+           if(!cut&&std::abs(elbow.y-wrist.y)<15.*s.zoom)assert(depth.forearm>155.&&depth.wrist>75.);
+           if(s.contact>.999)assert(depth.wrist<1.);
+         }else if(id==Scene::Echo){
+           const Pt arm=(wrist-elbow)*(1./s.zoom);
+           const Pt bone=arm+HandView::eyeRay(wrist,s.zoom)*depth.wrist;
+           assert(std::abs(std::hypot(len(bone),depth.forearm)-Stage::forearmLength)<.01);
+           if(std::abs(arm.y)<10.)assert(depth.wrist>25.&&depth.forearm>148.);
+           // At each tap there is no residual perspective enlargement.
+           if(s.contact>.999)assert(depth.wrist<.01);
+         }else assert(depth.forearm==0.&&depth.wrist==0.);
          assert(len(elbow-at(3+i,27))<26 && len(wrist-elbow)<174 && len(elbow-at(3+i,126))<219);
          if(n){
            assert(len(wrist-last[i])<17.5*60*dt);
@@ -471,13 +805,113 @@ static void checkDaily(Rig& rig,Stage& stage,const Pose& base,int fps){
            assert(std::abs(atan2(d.y,d.x))<.15*60*dt);
          }
          last[i]=wrist;axis[i]=dir;
-         if(id!=Scene::Scroll&&p[i?FoldL:FoldR]>17){
+         const auto fold=p[i?FoldL:FoldR];
+         // At the very first glimpse of a finger there must be only
+         // one hand, including on the way down and on cancellation.
+         const Tile art=id==Scene::Hair?Tile::Sweep:id==Scene::Rest?Tile::Cheek:
+                        id==Scene::Scroll?Tile::PhoneHold:i?Tile::Point1:Tile::Point0;
+         Pt palm;
+         if(fold>20||locate(stage,Stage::Held,art,palm,{},i)){
+           for(int m:{41+i,48+i,52+2*i,53+2*i})assert(!rig.stream[rig.shapes[m].firstVertex].alpha);
+         }
+         if(fold>30.2){
+           // Check both openings independently of the camera. The shade
+           // starts six rows down the sleeve and must follow its weave.
+           const double knit=len(at(56+i,20)-at(56+i,14))/s.zoom;
+           const double hem=len(at(37+i,31)-at(37+i,23))/s.zoom;
+           assert(knit>65&&knit<69 && hem>117&&hem<144);
+           for(int k=0;k<rig.shapes[39+i].n;k++)
+             assert(len(at(39+i,k)-at(37+i,k+6*11))<.02);
+         }
+         if(oneHand(id)&&fold>17){
            Pt origin,tip;
            const Tile tile=id==Scene::Hair?Tile::Sweep:Tile::Cheek;
-           const Pt finger=id==Scene::Hair?Pt{9,-74}:Pt{-5,-70};
+           const Pt finger=id==Scene::Hair?Pt{3,-75}:Pt{-5,-70};
            assert(locate(stage,Stage::Held,tile,origin,{0,0},i));
-           assert(locate(stage,Stage::Held,tile,tip,finger,i));
-           assert(len(origin-wrist)<.05 && len(tip-wrist)>59 && len(tip-wrist)<79);
+           if(id==Scene::Hair)assert(locate(stage,Stage::Front,Tile::BrushMiddle,tip,finger,i));
+           else assert(locate(stage,Stage::Held,tile,tip,finger,i));
+           // The projected palm is shortest as it passes the elbow.
+           // Keep the full fingertip reach at the brow and cheek.
+           const double projected=len(tip-wrist)/gripRatio;
+           assert(len(origin-wrist)<.05&&projected<79);
+           if(id==Scene::Hair){
+             assert(projected>8);
+             // Observe the actual skin in the sleeve frame. Rotating a
+             // flat hand with the cuff would leave the tip on one side.
+             const Pt arm=wrist-elbow;
+             const double turn=-atan2(arm.x,-arm.y);
+             const Pt local=(tip-wrist).turn(turn);
+             if(s.contact>.31&&s.contact<.34)assert(local.x>1);
+             if(s.contact>.45&&s.contact<.49)assert(local.x<-4);
+             if(s.contact>.37&&s.contact<.47){
+               Pt thumb,index,root,ring,little;
+               assert(locate(stage,Stage::Held,Tile::BrushThumb,thumb,{-23,-43}));
+               assert(locate(stage,Stage::Front,Tile::BrushIndex,index,{-11,-66}));
+               assert(locate(stage,Stage::Front,Tile::BrushMiddle,root,{-3,-37}));
+               assert(locate(stage,Stage::Front,Tile::BrushRing,ring,{17,-64}));
+               assert(locate(stage,Stage::Front,Tile::BrushLittle,little,{27,-47}));
+               // The near opening broadens behind the fingers as the
+               // elbow disappears. Sample the rendered rim, not its scale.
+               Pt a,b,c,d,wall;
+               assert(locate(stage,Stage::Held,Tile::BrushRim,a,{-26,0}));
+               assert(locate(stage,Stage::Held,Tile::BrushRim,b,{26,0}));
+               assert(locate(stage,Stage::Held,Tile::BrushRim,c,{0,-25}));
+               assert(locate(stage,Stage::Held,Tile::BrushRim,d,{0,25}));
+               assert(locate(stage,Stage::Front,Tile::BrushBand,wall,{0,0}));
+               // End-on pads occlude the nails. Detached nail quads
+               // used to poke out between the little and ring fingers.
+               Pt nail;
+               assert(!locate(stage,Stage::Front,Tile::BrushNail,nail));
+               assert(len(a-b)>62*s.zoom&&len(a-b)<73*s.zoom);
+               assert(len(c-d)>44*s.zoom&&len(c-d)<len(a-b));
+               assert(len(wall-d)<7*s.zoom&&len(arm)<45*s.zoom);
+               assert(projected<27&&len(tip-root)<24);
+               assert((index-thumb).turn(turn).x>3);
+               assert((ring-tip).turn(turn).x>10);
+               assert((ring-tip).turn(turn).y>1);
+               assert(len(index-little)>34&&len(index-little)<49);
+             }
+             if(s.contact>.93){
+               Pt nail;
+               assert(locate(stage,Stage::Front,Tile::BrushNail,nail));
+             }
+           }else assert(projected>36);
+           if(s.contact>.33&&s.contact<.43)assert(projected<52);
+           if(s.contact>.85)assert(projected>59);
+           if(lastTip[i].y)assert(len(lastTip[i]-tip)<24.*60*dt);
+           lastTip[i]=tip;
+           if(!cut&&id==Scene::Hair){
+             const Pt local=(tip-bridge).turn(-atan2(rim.y,rim.x));
+             if(s.t>1.67&&s.t<1.80)assert(local.x>-105&&local.x<-76&&local.y<-60);
+             if(s.t>2.15&&s.t<2.25)assert(local.x<-147&&local.y<-50);
+             if(s.t>2.63&&s.t<2.75)assert(local.x<-172&&local.y>0);
+           }
+           if(!cut&&id==Scene::Rest&&s.t>2.35&&s.t<4.55)
+             assert(len(wrist-Stage::socket(rig,0)-Pt{30,-62})<.1);
+         }
+         if(id==Scene::Echo&&fold>17){
+           Pt origin,tip;
+           const Tile tile=i?Tile::Point1:Tile::Point0;
+           assert(locate(stage,Stage::Held,tile,origin));
+           assert(locate(stage,Stage::Held,tile,tip,{i?-23.:23.,-142}));
+           const double projected=len(tip-wrist)/(s.zoom*gripRatio);
+           assert(len(origin-wrist)<.05&&projected>61&&projected<91);
+           if(s.contact>.42&&s.contact<.56)assert(projected<78);
+           if(depth.wrist>45.){
+             Pt rim,band;
+             assert(locate(stage,Stage::Held,Tile::BrushRim,rim,{},i));
+             assert(locate(stage,Stage::Held,Tile::BrushBand,band,{},i));
+             assert(len(band-rim)>5*s.zoom&&len(rim-wrist)<8*s.zoom);
+           }
+           if(s.contact>.95)assert(projected>87&&projected<89);
+           if(fold>30.2){
+             // Only the approach has perspective gain. All three
+             // actual taps use the same palm width.
+             Pt a,b;
+             assert(locate(stage,Stage::Held,tile,a,{-45,-48}));
+             assert(locate(stage,Stage::Held,tile,b,{45,-48}));
+             assert(len(b-a)>59*s.zoom&&len(b-a)<(s.contact>.95?61:66.5)*s.zoom);
+           }
            if(lastTip[i].y)assert(len(lastTip[i]-tip)<24.*60*dt);
            lastTip[i]=tip;
          }
@@ -485,33 +919,45 @@ static void checkDaily(Rig& rig,Stage& stage,const Pose& base,int fps){
            Pt phone,grasp;
            assert(locate(stage,Stage::Held,Tile::Phone,phone));
            assert(locate(stage,Stage::Held,Tile::PhoneHold,grasp,{},i));
-           assert(len(grasp-at(48+i,62))<.08 && len(grasp-phone)<82);
+           // The character's left hand braces the lower right edge.
+           // Measure the offset along the rendered case, even as it tilts.
+           Pt down;
+           assert(locate(stage,Stage::Held,Tile::Phone,down,{0.,100.}));
+           down=(down-phone)*(1./len(down-phone));
+           const Pt d=grasp-phone;
+           const double lateral=(d.x*down.y-d.y*down.x)*(i?1.:-1.);
+           const double height=d.x*down.x+d.y*down.y;
+           assert(len(grasp-at(48+i,62))<.08);
+           assert(lateral>60.&&lateral<66.);
+           assert(i?(height>64.&&height<68.):(height>34.&&height<38.));
            Pt thumb,knuckle;
            assert(locate(stage,Stage::Held,Tile::ScrollThumb,thumb,{},i));
            assert(locate(stage,Stage::Held,Tile::PhoneHold,knuckle,{-10,-6},i));
            assert(len(thumb-knuckle)<5);
          }
        }
-       const auto& held=stage.fx[Stage::Held];
-       for(auto& v:held)assert(screen(v).x>0&&screen(v).x<880);
-       for(size_t j=0;j<held.size();j+=3){
-         // The finger bends must preserve winding within each skin.
-         const auto& a=held[j];const auto& b=held[j+1];const auto& c=held[j+2];
-         const double area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
-         assert(std::abs(area)>1e-9);
-         if(id!=Scene::Scroll){
-           // The first mesh may reach across the vertical centreline.
-           const bool mirrored=!oneHand(id)&&j>=held.size()/2;
-           assert((mirrored?-area:area)>0);
-         }else{
-           const auto& hand=cuts[int(Tile::PhoneHold)];
-           if(a.u>=hand.u-1e-6 && a.u<=hand.u+hand.du+1e-6 &&
-              a.v>=hand.v-1e-6 && a.v<=hand.v+hand.dv+1e-6)
-             assert((a.x<0?area:-area)>0);
+       for(auto layer:{Stage::Held,Stage::Front}){
+         if(layer==Stage::Front&&id!=Scene::Hair)continue;
+         const auto& held=stage.fx[layer];
+         for(auto& v:held)assert(screen(v).x>0&&screen(v).x<880);
+         for(size_t j=0;j<held.size();j+=3){
+           // The finger bends must preserve winding within each skin.
+           const auto& a=held[j];const auto& b=held[j+1];const auto& c=held[j+2];
+           const double area=(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+           assert(std::abs(area)>1e-9);
+           if(id!=Scene::Scroll){
+             // Point0 and Point1 have separately drawn, unmirrored tiles.
+             assert(area>0);
+           }else{
+             const auto& hand=cuts[int(Tile::PhoneHold)];
+             if(a.u>=hand.u-1e-6 && a.u<=hand.u+hand.du+1e-6 &&
+                a.v>=hand.v-1e-6 && a.v<=hand.v+hand.dv+1e-6)
+               assert((a.x<0?area:-area)>0);
+           }
          }
        }
-       // No message bubble or text from the separate phone scene.
-       assert(stage.fx[Stage::Front].empty());
+       // Only the leading fingers and the message bubbles pass the wrist.
+       if(id!=Scene::Echo&&id!=Scene::Hair)assert(stage.fx[Stage::Front].empty());
        n++;
      }
      assert(n>fps && n<=durations[int(id)]*fps+1);
@@ -557,7 +1003,10 @@ int main(){
      if(count==interrupt){cue.cancel();assert(cue.tick(0,base)==pose);}
      pose=cue.tick(1./fps,base);
      for(auto v:pose)assert(std::isfinite(v));
-     if(cue.frame.visible()){rig.evaluate(pose,true);stage.prepare(rig,cue.frame,pose);}
+     if(cue.frame.visible()){
+      rig.evaluate(pose,true);stage.prepare(rig,cue.frame,pose);
+      if(gesture==Scene::Reply&&cue.frame.contact>.999)props(rig,stage,cue.frame,{});
+    }
     }
     assert(pose==base);
    }
@@ -568,6 +1017,7 @@ int main(){
   ScenePlayer tour;
   tour.begin(Scene::Rain,true);
   double dt=1./fps;
+  checkLighter(rig,stage,base,dt);
   for(Scene gesture:{Scene::Polish,Scene::Fireworks})checkElbows(rig,stage,base,gesture,dt);
   int count[sceneCount]={},last=-1;
   for(int i=0;tour.active();i++){
@@ -664,5 +1114,5 @@ int main(){
   assert(worst<17&&jolt<4);
   for(auto n:wrong)assert(!n);
  }
- std::cout<<"PASS scenes, prop gestures and 3 new daily gestures at 30/60/120 Hz, "<<total<<" poses, "<<cancels<<" cancellations, elbow angles, wish on liftoff, umbrella grip and arm length, mouse contact and release, inward fists and layer order\n";
+ std::cout<<"PASS scenes, prop gestures and 4 daily hand gestures at 30/60/120 Hz, "<<total<<" poses, "<<cancels<<" cancellations, elbow angles, sleeve fit, palm size, wish on liftoff, umbrella grip and arm length, mouse contact and release, individual keystrokes, phone grips, cloth contact, inward fists and layer order\n";
 }

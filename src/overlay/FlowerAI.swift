@@ -482,7 +482,7 @@ struct FlowerKnowledge {
         let word=query.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !word.isEmpty,word.count<=80 else {throw FlowerAIError("请输入 1 至 80 个字的关键词。")}
         let hello=try await call("initialize",id:1,params:["protocolVersion":Self.version,"capabilities":Object(),
-            "clientInfo":["name":"NailvDesktop","version":"2.0.17"]])
+            "clientInfo":["name":"NailvDesktop","version":"2.5.0"]])
         guard try Self.result(hello.data,id:1)["protocolVersion"] as? String==Self.version else {
             throw FlowerAIError("LAPLACE 的接口版本已变更。")
         }

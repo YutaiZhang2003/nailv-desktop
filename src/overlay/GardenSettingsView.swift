@@ -111,7 +111,7 @@ struct GardenSettingsView:View {
                 .font(.system(size:12)).lineSpacing(2).foregroundColor(.muted).fixedSize(horizontal:false,vertical:true)
             VStack(spacing:0){
                 HStack(spacing:12) {
-                    Label("对话时让奶绿做动作",systemImage:"figure.wave")
+                    Label("对话时让桌宠做动作",systemImage:"figure.wave")
                     Spacer()
                     Button("试一试"){model.testReaction()}.disabled(!toggle(BriefDelivery.reactionKey,true).wrappedValue)
                     Toggle("对话动作",isOn:toggle(BriefDelivery.reactionKey,true)).labelsHidden().toggleStyle(.switch).controlSize(.small)
@@ -242,7 +242,7 @@ struct GardenWelcome:View {
     private var loginDetail:String {
         if !model.login.canChange {return model.login.label}
         if model.login == .approval && loginChoice != false {return model.login.label}
-        return "登录后，奶绿桌宠和花店弹幕机会一起打开。"
+        return "登录后，桌宠和花店弹幕机会一起打开。"
     }
     private func option(_ icon:String,_ name:String,_ hint:String,_ binding:Binding<Bool>,note:String?=nil)->some View {
         HStack(spacing:12) {
@@ -277,7 +277,7 @@ struct GardenWelcome:View {
                     set:{updateChoice = $0 == model.updates?.automatic ? nil : $0}))
                 .disabled(model.updates == nil)
             Divider().padding(.leading,52).padding(.trailing,17)
-            option("figure.wave","让奶绿回应对话","记好日程就翻开手账，做完待办会开心地小跳。",$reacts)
+            option("figure.wave","对话时让桌宠做动作","记好日程或完成待办时，桌宠会用动作回应你。",$reacts)
         }.background(Color.card,in:RoundedRectangle(cornerRadius:16))
             .padding(.horizontal,22).frame(height:167)
     }

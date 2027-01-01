@@ -62,8 +62,8 @@ enum LoginState: String {
     var label: String {
         switch self {
         case .pending: return "正在读取系统登录项…"
-        case .off: return "开启后，奶绿和弹幕机会在登录时一起启动。"
-        case .enabled: return "已开启，登录时会一起启动奶绿和弹幕机。"
+        case .off: return "开启后，桌宠和弹幕机会在登录时一起启动。"
+        case .enabled: return "已开启，登录时会一起启动桌宠和弹幕机。"
         case .approval: return "已登记，等待你在系统设置中允许。"
         case .install: return "请先将组合应用拖到「应用程序」并从那里启动。"
         case .missing: return "系统尚未找到登录项，开启时将尝试登记。"
@@ -87,13 +87,18 @@ enum PetOption: String {
 enum BoardOption: String { case pinCompleted, privacy, idleHidden, fold }
 enum FlowerAction {
     case source(Int), retention(Int), alpha(Int), flag(BoardOption,Bool), position
-    case changedSchedule, preview(Activity), access, weixin, showPet, previewEvent(FlowerEvent)
+    case changedSchedule, preview(Activity), access, weixin, showPet, choosePet, previewEvent(FlowerEvent)
     case shareWithWeixin(Bool), pushCalendar(Bool)
 }
 
 @MainActor final class FlowerSettings: NSObject, ObservableObject, NSWindowDelegate {
     let prefs: UserDefaults
     let pet: UserDefaults
+    private(set) var characters = [String:String]()
+    var selectedPet: String? {
+        pet.string(forKey:"selectedCharacter").flatMap { characters[$0] }
+    }
+    var onPetChange: () -> Void = {}
     let schedule: ReminderSchedule
     let calendar: FlowerCalendar
     let live: LiveSchedule
@@ -127,6 +132,14 @@ enum FlowerAction {
          updates: UpdateCheck?, loginRequest: @escaping (LoginOperation) async -> LoginState) {
         self.prefs = prefs
         self.pet = pet
+        if let url = Bundle.main.url(forResource:"characters", withExtension:"json"),
+           let data = try? Data(contentsOf:url),
+           let catalog = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
+           let entries = catalog["characters"] as? [[String:Any]] {
+            for entry in entries {
+                if let key = entry["id"] as? String, let name = entry["name"] as? String { characters[key] = name }
+            }
+        }
         self.schedule = schedule
         let book = FlowerCalendar(prefs:prefs)
         self.calendar = book
@@ -188,6 +201,7 @@ enum FlowerAction {
     @objc private func petChanged(_ note: Notification) {
         pet.synchronize()
         refresh()
+        onPetChange()
     }
 
     func readLogin(_ op: LoginOperation, completion: (() -> Void)? = nil) {

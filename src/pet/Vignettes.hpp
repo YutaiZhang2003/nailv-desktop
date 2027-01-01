@@ -33,30 +33,52 @@ inline Pt screen(const Vertex& v){return {440+v.x*1540.,770+v.y*1540.};}
 inline void place(Vertex& v,Pt x){v.x=(x.x-440)/1540.;v.y=(x.y-770)/1540.;}
 inline double drip(double t){return span(t,1.93,2.85,4.67,5.5);}
 inline Pt watering(double t){
- double q=drip(t);
- return {333+57*q+9*wave(t,.48),902-65*q+7*wave(t,.54)};
+ // Lift before rotation and settle the weight after levelling the pot.
+ const double q=drip(t+.065),settle=beat(t-1.78,.16)+.74*beat(t-5.59,.21);
+ return {333+57*q+6*wave(t,.48),902-62*q+8*settle+4*wave(t,.54)};
 }
 inline double tip(double t){return -.08+drip(t)*(.584+.042*wave(t,.67));}
 // Keep both contact points and the rose in the watering can's own frame.
-// The fingers wrap the grip at (17,-9) and cup the underside near (138,188).
+// The fingers wrap the grip at (17,-9) and cup the lower corner at (116,204).
 struct WateringCan {
  static constexpr double scale=.94;
  Pt handle;
  double angle;
  Pt at(Pt local)const{return handle+(local-Pt{17,-9}).turn(angle)*scale;}
- Pt support()const{return at({138,188});}
+ Pt support()const{return at({116,204});}
  Pt nozzle(int lane)const{return at(Pt{256,5}+Pt{23.*lane,-17}.turn(.46));}
+};
+// Key centres use the same desk camera and cap height as stage-art.mjs.
+// Fingers are indexed from the index finger (0) to the little finger (3).
+struct Keystroke {
+ double time;
+ int finger,column;
+ Pt key()const{
+   const double depth=finger?42.5:80.5;
+   const double f=2150./(2150.+depth);
+   return {440+(-278.5+24*column)*f,155+924*f};
+ }
+ Pt rest()const{
+   constexpr Pt offset[]={{15,10},{6,18},{-8,20},{-24,18}};
+   return key()-offset[finger];
+ }
+};
+inline constexpr Keystroke keys[]={
+ {1.56,0,5},{1.90,1,6},{2.12,2,7},{2.57,3,5},
+ {2.80,0,6},{3.37,1,5},{3.64,2,5},{4.04,0,8},
+ {4.29,1,7},{4.81,3,4},{5.03,0,6},{5.32,2,5}
 };
 inline double press(double t,int side){
  double z=0;
- for(double when:{1.56,1.9,2.12,2.57,2.8,3.37,3.64,4.04,4.29,4.81,5.03,5.32}){
-   z+=beat(t-when-side*.108,side?.061:.073);
- }
+ for(auto& k:keys)z+=beat(t-k.time-side*.108,side?.061:.073);
  return z;
 }
 inline double victory(double t){return span(t,5.38,5.75,6.24,6.86);}
 inline Pt keyboard(double t){
- return {301+25*wave(t,.54)+13*wave(t,1.04),1040+9*press(t,0)-23*victory(t)};
+ Pt rest=lerp({300,1047},keys[0].rest(),ease(.94,1.50,t));
+ for(size_t n=1;n<std::size(keys);n++)
+   rest=lerp(rest,keys[n].rest(),ease(keys[n-1].time+.03,keys[n].time-.04,t));
+ return rest+Pt{0.,2.*(press(t-.01,0)-1.)-23.*victory(t)};
 }
 // Short strokes between clicks. A click depresses a finger, never
 // the mouse body. The last target stays put throughout the celebration.
@@ -71,23 +93,46 @@ inline Pt mousePath(double t){
  to(5.20,5.37,{497,1051});
  return p;
 }
-inline double opening(double t){return span(t,2.67,3.34,5.80,6.36);}
+inline double opening(double t){return span(t,2.94,3.57,5.80,6.36);}
+inline double liftUmbrella(double t){return span(t,1.87,2.25,2.34,2.87);}
 inline Pt parasol(double t){
- const double take=ease(1.97,3.23,t),lift=beat(t-2.62,.369);
- return {239+take*(102+3*wave(t,.44)),955-27*take-30*lift+4*wave(t,.65)*take+18*ease(6.09,6.61,t)};
+ const double take=ease(2.08,3.28,t),lift=beat(t-2.62,.369)*ease(1.9,2.3,t);
+ return {239+take*(102+3*wave(t,.44)),955-26*liftUmbrella(t)-27*take-30*lift+
+          4*wave(t,.65)*take+18*ease(6.09,6.61,t)};
 }
-// Work in a single frame along the pole. Raise the folded tip outside the
-// glasses before rolling the wrist, then unfold the ribs over the beret.
+// The upright handle and the steel tip sit in the rightmost open bay.
+// Lift before turning outward. The wrist rolls a little, the long pole
+// swings through the camera axis and only extends once it clears the rack.
 struct Umbrella {
- static constexpr Pt wrist{-25,49};
+ static constexpr Pt wrist{-25,49},rack{155,1443};
+ static constexpr double rackScale=1.2;
  Pt grip,hub;
  double angle,shaft,open,width,height;
+ double handAngle,foldLength,foldWidth,handle;
+ bool inRack;
  Umbrella(double t,Pt palm):grip(palm){
-   angle=blend(-.256,.079+.006*wave(t,.47),span(t,2.46,3.26,5.96,6.66));
-   shaft=blend(.682,1.035,span(t,2.16,2.91,6.08,6.76));
-   hub=grip+Pt{0,-824*shaft}.turn(angle);
+   const double upright=blend(-.256,.079+.006*wave(t,.47),span(t,2.71,3.38,5.96,6.66));
+   const double pull=ease(2.18,2.56,t);
+   const double turn=M_PI*.5*(1.-cos(M_PI*std::clamp((t-1.90)/1.18,0.,1.)));
+   const double extend=ease(2.48,2.88,t);
+   const double length=blend(446.,824*.682,extend)+824*.353*span(t,2.73,3.12,6.08,6.76);
+   const double slot=rack.x+60.*rackScale;
+   // The side component stays in the bay until the ferrule is above
+   // the tray. Rotate the remaining length from down through depth to up.
+   const double x=blend((slot-grip.x)/length,sin(upright),pull)-.16*span(t,2.18,2.46,2.51,2.81);
+   const double y=std::sqrt(std::max(0.,1.-x*x))*cos(turn);
+   const double projection=std::hypot(x,y);
+   // Both clips are open when the pole comes through the front.
+   inRack=t<2.22;
+   angle=atan2(x,-y);
+   shaft=length*projection/824.;
+   hub=grip+Pt{x,y}*length;
+   handAngle=upright-.43*sin(turn);
+   handle=.81*std::sqrt(blend(.34,1.,projection*projection));
+   foldLength=projection*blend(.766,1.,extend)-.045*sin(turn);
+   foldWidth=blend(.60,1.,extend)+.22*sin(turn);
    open=opening(t);
-   width=.108+.793*open+.014*beat(t-3.34,.082);
+   width=.108+.793*open+.014*beat(t-3.57,.082);
    // Hold the length of the outer ribs as their tips swing outwards.
    const double radius=397*width;
    height=std::sqrt(502*502-radius*radius)/340;
@@ -218,11 +263,29 @@ inline Scene alternate(ActionPlayer& player,Scene previous,bool reduced){
  if(player.current==int(Action::Ponder)&&player.next()%2)return Scene::Echo;
  return Scene::None;
 }
-inline double brush(double t){return ease(1.64,2.49,t);}
-inline double lean(double t){return span(t,1.16,2.03,4.83,5.46);}
+// A single pass across the short fringe, then down along the temple.
+// Use the same timing in the hand, the facing of the head and the hair.
+struct Brush {
+ double reach, sweep, tuck, away;
+ explicit Brush(double t):reach(ease(1.05,1.69,t)),sweep(ease(1.57,2.32,t)),
+                           tuck(ease(1.96,2.78,t)),away(ease(2.41,3.41,t)){}
+ // Keep the fingertips outside the glasses until they clear the rim.
+ // When interrupted, the same clearance goes to zero with the elbow.
+ double approach(double bend)const{return ease(.326,.769,bend)*(1.-reach);}
+ // In the frame of the glasses, the middle finger first lands just
+ // above the left lens. Lift through the arc before rounding the ear.
+ Pt fingertip()const{
+   return {-84-64*(1-reach)-73*sweep-21*tuck-41*away,
+           -67-9*sweep-40*sweep*(1-sweep)+80*tuck+90*away};
+ }
+ double angle()const{return .34+.29*reach-.32*sweep-.20*tuck+.18*away;}
+};
+inline double lean(double t){return span(t,1.48,2.26,4.61,5.23);}
+inline double load(double t){return span(t,1.66,2.29,4.69,5.36);}
 inline double swipe(double t,int side){
- auto flick=[&](double at){return span(t,at,at+.24,at+.31,at+.64);};
- return side?flick(2.78):flick(1.87)+flick(4.57);
+ // Read a line, flick quickly, then linger on the last one.
+ if(side)return .86*span(t,2.74,2.91,2.98,3.29);
+ return span(t,1.79,2.08,2.18,2.53)+.72*span(t,4.41,4.78,4.94,5.24);
 }
 }
 struct SceneFrame {
@@ -261,15 +324,17 @@ struct SceneFrame {
     gx=-.98*glance+.52*turn+.65*span(t,4.25,4.54,4.82,5.26);
     gy=-.79*glance+.96*turn;
     pitch=-13*glance+15*turn;drop=.17*glance-.09*up;
-    blink(.53);blink(2.97);blink(5.72);
-    mouth=.53*beat(t-3.18,.32)+.41*beat(t-5.28,.43);
-    smile=span(t,4.92,5.20,5.44,5.68);p[Startle]=a*.83*beat(t-3.42,.29);
+    blink(.53);blink(3.19);blink(5.72);
+    mouth=.53*beat(t-3.41,.32)+.41*beat(t-5.28,.43);
+    smile=span(t,4.92,5.20,5.44,5.68);p[Startle]=a*.83*beat(t-3.65,.29);
     break;
    }
    case Scene::Garden:{
     z=.796;shift=-70;const double pour=drip(t),look=span(t,.38,1.04,5.63,6.52);
-    hand=1.075+.13*pour;tilt=-3.6*look-2.3*pour+1.33*wave(t,.55);
-    gx=.81*look+.13*w;gy=-.93*look;pitch=-14*look-3*pour;drop=.24*look+.10*pour+.057*w;
+    const double carry=drip(t+.16),settle=beat(t-1.70,.23)+.65*beat(t-5.66,.23);
+    hand=1.075+.13*pour;tilt=-3.6*look-4.4*carry+1.5*settle+.84*wave(t,.55);
+    gx=.81*look+.13*w;gy=-.93*look;pitch=-14*look-3*pour;
+    drop=.24*look+.13*drip(t-.1)+.097*settle+.04*w;
     yaw=13*look+4*wave(t,.51);
     blink(1.64);blink(3.63);
     smile=span(t,5.08,5.46,5.99,6.38);
@@ -310,6 +375,8 @@ struct SceneFrame {
     gx=.086*w+.39*c.wipe*(1-2*c.across);
     gy=-.16*glance-.80*c.lift;
     yaw=3.7*gx;pitch=-4.2*glance-11.5*c.lift;drop=.09*glance+.18*c.lift;
+    // Meet the hands halfway while taking off or returning the frame.
+    drop+=.43*glance*(1.-c.lift);
     tilt=1.5*w+1.7*c.wipe*(1.-2.*c.across);
     blink(1.51);blink(3.27);blink(5.23);
     eyes=1-.16*c.lift;smile=span(t,5.47,5.79,6.01,6.38);
@@ -425,7 +492,7 @@ struct SceneFrame {
    case Scene::Echo:{
     const double push=act::poke(t,0)-act::poke(t,1)+act::poke(t,2);
     const double pout=span(t,.85,1.44,4.65,5.34);
-    z=.794;hand=1.14;
+    z=.866;hand=1.14;
     gx=-.83*push;gy=.72-.87*std::abs(push);
     yaw=-12*push;tilt=-4.8*push+1.47*w;pitch=7-8*std::abs(push);
     drop=.16*push*push;p[Puff]=a*pout;
@@ -434,31 +501,39 @@ struct SceneFrame {
    }
 
    case Scene::Hair:{
-    const double turn=span(t,.27,1.45,2.55,4.14),stroke=daily::brush(t);
-    tilt=5.7*turn-2.1*beat(t-2.78,.53);yaw=turn*(5.4+5*stroke);
-    pitch=-6*turn+5.1*beat(t-2.61,.55);drop=.34*turn-.095*beat(t-2.58,.49);
-    gx=-.68*span(t,.21,.63,1.54,2.17)+.28*beat(t-3.,.51);gy=-.37*turn;
-    blink(.57);blink(3.66);smile=span(t,1.89,2.17,2.41,2.79);
-    mouth=.17*beat(t-2.74,.28);break;
+    const daily::Brush brush(t);
+    const double look=span(t,.16,.64,1.41,1.83),turn=span(t,.35,1.56,2.32,3.71);
+    const double check=span(t,2.35,2.90,3.2,4.08);
+    tilt=9.8*turn+1.4*beat(t-1.97,.41)-2.2*check;
+    yaw=-6.2*look+7.8*brush.sweep*turn+3.8*check;
+    pitch=-12*turn+4.8*check;drop=.78*turn-.095*check;
+    gx=-.8*look+.36*check;gy=.56*look-.18*check;
+    smile=span(t,1.25,1.46,2.19,2.52);
+    mouth=.22*beat(t-2.97,.33);blink(3.84);break;
    }
    case Scene::Rest:{
-    const double lean=daily::lean(t),notice=beat(t-5.06,.26);
-    const double drift=span(t,2.18,3.51,4.33,5.02);
-    tilt=9.4*lean+1.1*w-2.1*notice;yaw=5.3*drift-3*lean;
-    pitch=-10*lean+6*drift+7*notice;drop=.72*lean+.12*beat(t-2.12,.33)-.27*notice;
-    gx=-.47*span(t,.39,1.01,2.15,3.13)+.8*drift;gy=-.39*lean+.87*drift;
-    eyes=1.-.32*lean+.23*notice;
-    blink(1.12);blink(4.74);blink(5.36);mouth=.25*notice;break;
+    const double lean=daily::lean(t),notice=beat(t-5.04,.25);
+    const double drift=span(t,2.71,3.52,4.06,4.66);
+    const double sink=beat(t-2.24,.28);
+    tilt=11.6*lean+.78*w+.96*sink-2.1*notice;yaw=4.2*drift-3*lean;
+    pitch=-11*lean+4*drift+6*notice;drop=.81*lean+.13*sink-.22*notice;
+    gx=-.51*span(t,.39,1.01,2.43,3.19)+.78*drift;gy=-.43*lean+.91*drift;
+    eyes=1.-.26*lean+.14*notice;
+    blink(1.14);eyes*=1.-span(t,2.01,2.23,2.44,2.74);blink(4.59);
+    mouth=.21*notice;break;
    }
    case Scene::Scroll:{
     const double read=span(t,.52,1.45,5.28,6.2);
-    const double flick=daily::swipe(t-.105,0)+daily::swipe(t-.105,1);
+    const double left=daily::swipe(t-.10,0),right=daily::swipe(t-.10,1);
+    const double flick=left+right;
     const double amused=span(t,3.28,3.7,4.06,4.46);
-    tilt=read*(1.54*w-2.35)+4.7*amused;
-    pitch=-15*read+2.5*flick+5.7*amused;drop=.37*read+.053*w-.088*amused;
-    yaw=2.5*w;gx=read*(.22*wave(t,.78)+.12*w);gy=-.94*read+.28*flick;
+    const double glance=span(t,5.11,5.48,5.65,6.13);
+    tilt=read*(1.54*w-2.35)+5.9*amused+2.1*glance;
+    pitch=-16*read+2.5*flick+6.7*amused+9*glance;drop=.43*read+.053*w-.12*amused-.21*glance;
+    yaw=2.5*w+3.3*(right-left);gx=read*(.22*wave(t,.78)+.3*(left-right));
+    gy=-.95*read+.38*flick+.91*glance;
     eyes=1.-.115*read;smile=.95*amused;mouth=.34*amused+.1*beat(t-4.18,.13);
-    blink(1.32);blink(5.25);break;
+    blink(1.32);blink(5.16);break;
    }
    default:return live;
   }
@@ -505,7 +580,8 @@ struct SceneFrame {
   contact=paired(id)?ease(.29,.99,time):wishing?ease(.42,.87,time):ease(.44,.99,time);
   // Ease the angular travel once. Double easing concentrates all the
   // speed at mid-lift, especially when interrupting a gesture.
-  if(everyday(id))contact=id==Scene::Scroll?ease(.27,.99,time):time*time*(3-2*time);
+  if(oneHand(id)||id==Scene::Echo)contact=time*time*(3-2*time);
+  if(id==Scene::Scroll)contact=ease(.27,.99,time);
   if(id==Scene::Rain)contact=ease(.22,.92,time);
   // Only a planted hand can change the last position on the mat.
   // Keep that position when a scene is stopped between two clicks.
@@ -516,7 +592,9 @@ struct SceneFrame {
   set(LookX,std::clamp(gx,-1.,1.));set(LookY,std::clamp(gy,-1.,1.));
   set(HeadDrop,drop);set(Breath,.52+.3*wave(t,.41)+.086*mouth);
   double lid=std::clamp(eyes*(1-smile),0.,1.);set(RightOpen,lid);set(LeftOpen,lid);set(Mouth,mouth);set(Cheek,.10+.25*smile);
-  set(Lock,-.082*tilt+.101*wave(t-.06,.67));set(Tail,-.068*tilt+.192*wave(t-.17,.60));
+  // Leave room for the strand to sway during the deeper cheek lean.
+  set(Lock,(id==Scene::Rest?-.069:-.082)*tilt+.101*wave(t-.06,.67));
+  set(Tail,-.068*tilt+.192*wave(t-.17,.60));
   set(Cape,-.028*tilt+.15*w);set(Pearl,.35*wave(t-.19,.59)+.17*wave(t,1.18)+.24*kick);
   zoom=blend(1,z,a);dx=shift*a;dy=a*(bob-26*kick-(id==Scene::Song?67:0));
   return p;

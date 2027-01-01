@@ -735,7 +735,7 @@ func routineChecks() {
             if day == 18 {
                 view.setNotice(.daily(item))
                 savePreview("reminder-"+kind.rawValue+".png",scale:2)
-                let heading = ("奶绿提醒 · " + kind.spec.heading) as NSString
+                let heading = ("花店提醒 · " + kind.spec.heading) as NSString
                 assert(heading.size(withAttributes:[.font:NSFont.systemFont(ofSize:13.5,weight:.bold)]).width < 148)
                 assert((item.message as NSString).size(withAttributes:[.font:NSFont.systemFont(ofSize:15.4,weight:.semibold)]).width < 286)
             }

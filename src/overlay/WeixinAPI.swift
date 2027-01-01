@@ -180,7 +180,7 @@ final class WXAPI: WXTransport {
             r.setValue(id,forHTTPHeaderField:"X-WECHAT-UIN")
             if let token=auth {
                 r.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
-                body["base_info"]=["channel_version":Self.version,"bot_agent":"Nailv/2.0.17"]
+                body["base_info"]=["channel_version":Self.version,"bot_agent":"Nailv/2.5.0"]
             }
             r.httpBody=try JSONSerialization.data(withJSONObject:body)
         }
